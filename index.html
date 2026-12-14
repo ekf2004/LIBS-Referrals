@@ -328,7 +328,7 @@ const tileL=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoo
 /* map styles: dark streets, light streets, or Towns (hamlet/village boundaries, no streets) */
 map.createPane('towns').style.zIndex=250;map.createPane('tlabels').style.zIndex=450;map.getPane('tlabels').style.pointerEvents='none';
 const PAL=['#e7eef8','#edf3e4','#f7ede0','#efe7f4','#e3f1ef'];
-let STYLE=LS.get('rm_style')||(LS.get('rm_light')?'light':'dark'),TL=null,townsData=null;
+let STYLE=LS.get('rm_style')||'towns',TL=null,townsData=null;
 const tlab=L.layerGroup().addTo(map);
 async function loadTowns(){
   if(TL)return TL;
