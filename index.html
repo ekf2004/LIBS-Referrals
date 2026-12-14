@@ -178,7 +178,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .req{margin:16px 0 0;font-size:10.5pt}
 .sg{margin-top:26px;display:grid;grid-template-columns:3.2in 1fr;gap:20px;align-items:end;break-inside:avoid}
 .sg .line{border-bottom:1px solid #111;height:62px;display:flex;align-items:flex-end}
-.sg .line img{max-height:58px;max-width:100%}
+.sg .line img{max-height:60px;max-width:100%;image-rendering:auto}
 .sg .nm{font-size:10.5pt;margin-top:4px}
 .sg .nm span{display:block;font-size:9pt;color:#444}
 .conf{margin-top:28px;font-size:7.5pt;color:#555;border-top:1px solid #c9d3de;padding-top:6px}
@@ -563,9 +563,28 @@ async function placeAt(lat,lon){
 
 /* ---------- referral letter (patient details are never saved or sent) ---------- */
 let SIG={loaded:false,img:null,missing:false};
+/* Turn a photo or scan of a signature into clean ink: paper becomes transparent, strokes become solid near-black. */
+async function inkify(src,maxW,maxH){
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
+  const sc=Math.min(1,(maxW||1400)/img.width,(maxH||450)/img.height),W=Math.max(1,Math.round(img.width*sc)),H=Math.max(1,Math.round(img.height*sc));
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.drawImage(img,0,0,W,H);
+  const d=g.getImageData(0,0,W,H),a=d.data,n=W*H,L=new Float32Array(n),hist=new Uint32Array(256);
+  for(let i=0;i<n;i++){const al=a[i*4+3]/255,l=(0.299*a[i*4]+0.587*a[i*4+1]+0.114*a[i*4+2])*al+255*(1-al);L[i]=l;hist[Math.min(255,l|0)]++}
+  const pct=q=>{let t=0,k=q*n;for(let v=0;v<256;v++){t+=hist[v];if(t>=k)return v}return 255};
+  const paper=pct(.6),ink=Math.min(pct(.01),paper-40),span=Math.max(30,paper-ink);
+  let x0=W,y0=H,x1=-1,y1=-1;
+  for(let i=0;i<n;i++){let t=(paper-L[i])/span;t=Math.min(1,Math.max(0,(t-0.18)/0.55));t=t*t*(3-2*t);
+    a[i*4]=16;a[i*4+1]=22;a[i*4+2]=40;a[i*4+3]=Math.round(t*255);
+    if(t>0.15){const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+  g.putImageData(d,0,0);
+  if(x1<0)return src;
+  const pd=6;x0=Math.max(0,x0-pd);y0=Math.max(0,y0-pd);x1=Math.min(W-1,x1+pd);y1=Math.min(H-1,y1+pd);
+  const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);
+  return o.toDataURL('image/png');
+}
 async function loadSig(){
   if(SIG.loaded)return;
-  try{SIG.img=await rpc('rm_get_signature');SIG.loaded=true}
+  try{SIG.img=await rpc('rm_get_signature');SIG.loaded=true;if(SIG.img){try{SIG.img=await inkify(SIG.img)}catch(e){}}}
   catch(e){if(e.code==='PGRST202'||/function/i.test(e.message||'')){SIG.missing=true;SIG.loaded=true}else throw e}
 }
 const SPINE='<svg viewBox="0 0 32 34" fill="none" stroke="#2d8cf0" stroke-width="2.4"><ellipse cx="16" cy="5" rx="5" ry="3"/><ellipse cx="16" cy="12" rx="4.5" ry="2.5"/><ellipse cx="16" cy="18.5" rx="4" ry="2.2"/><ellipse cx="16" cy="24.5" rx="3.5" ry="2"/><ellipse cx="16" cy="30" rx="3" ry="1.5"/></svg>';
@@ -604,10 +623,7 @@ function wireSig(id){
     try{
       const url=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(file)});
       const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
-      const sc=Math.min(1,700/img.width,220/img.height),c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
-      const g=c.getContext('2d');g.drawImage(img,0,0,c.width,c.height);
-      const d=g.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){if(a[i]>225&&a[i+1]>225&&a[i+2]>225)a[i+3]=0}g.putImageData(d,0,0);
-      const png=c.toDataURL('image/png');
+      let png=await inkify(url,1400,450);if(png.length>590000)png=await inkify(url,900,300);
       await rpc('rm_set_signature',{img:png});SIG.img=png;keepForm(()=>refer(id));toast('Signature saved. It will print on every referral letter.');
     }catch(e){if(e&&e.code)dbErr(e);else toast('That image couldn’t be read. Try a PNG or JPG photo of the signature.')}
   });
