@@ -162,8 +162,8 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 #printout{font:11pt/1.45 "Hanken Grotesk",Arial,sans-serif;background:#fff}
 .lh{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding-bottom:10px;border-bottom:3px solid #1e3a5f}
 .lh svg{width:38px;height:46px}
-.lh .pn{font-size:19pt;font-weight:800;letter-spacing:-.01em;color:#1e3a5f;line-height:1.05}
-.lh .dr{font-size:10.5pt;margin-top:2px}
+.lh .pn{font-size:22pt;font-weight:800;letter-spacing:-.01em;color:#1e3a5f;line-height:1.05}
+.lh .dr{font-size:12pt;margin-top:3px;color:#1e3a5f}
 .lh .cr{font-size:9pt;color:#555}
 .lh .ct{text-align:right;font-size:9.5pt;line-height:1.5;white-space:nowrap}
 .offs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:8.5pt;color:#444;padding:6px 0 0;border-bottom:1px solid #c9d3de;padding-bottom:6px}
@@ -256,7 +256,7 @@ const miles=(a,b,c,d)=>{const R=3958.8,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Ma
 const TYPE={chiro:'Chiropractor',pt:'Physical therapist',pcp:'Primary care',neuro:'Neurology',ortho:'Orthopedics',acu:'Acupuncture',other:'Other'};
 const COL={chiro:'#8fd3ff',pt:'#ff5c8a',pcp:'#7ee0a8',neuro:'#c7a8ff',ortho:'#ff9a5c',acu:'#5fd6cf',other:'#ffd27a'};
 const OFFICES=[{name:'West Islip',addr:'380 Montauk Highway',city:'West Islip, NY 11795',ll:[40.7062,-73.3068]},{name:'Smithtown',addr:'48 NY-25A, Suite 302',city:'Smithtown, NY 11787',ll:[40.8557,-73.2007]},{name:'Bellmore',addr:'250 Pettit Avenue, Suite 03',city:'Bellmore, NY 11710',ll:[40.6687,-73.5271]}];
-const LH={practice:'Long Island Brain & Spine',doctor:'Eric Fanaee, MD',cred:'Board Certified in Pain Medicine & Anesthesiology',npi:'1184945305',phone:'631-265-2020',fax:'631-482-8766'};
+const LH={practice:'Long Island Brain & Spine',doctor:'Eric Fanaee, MD',cred:'Board Certified in Pain Medicine & Anesthesiology',specialty:'Interventional Spine and Pain Management',npi:'1184945305',phone:'631-265-2020',fax:'631-482-8766'};
 const CFG=window.RM_CONFIG||{};
 const ZIPS=(window.LI_ZIPS||[]).map(([z,c,lat,lon])=>({z,c,lat,lon}));
 const ZBY={};ZIPS.forEach(z=>ZBY[z.z]=z);
@@ -620,7 +620,7 @@ function letterHTML(p,r){
   const to=[`<b>${esc(p.name)}</b>`,p.practice&&esc(p.practice),p.addr&&esc(p.addr),[p.town,'NY',p.zip].filter(Boolean).map(esc).join(' '),[p.phone&&'Phone '+esc(p.phone),p.fax&&'Fax '+esc(p.fax)].filter(Boolean).join(' · ')].filter(Boolean).join('<br>');
   const title={pt:'Referral for Physical Therapy',chiro:'Referral for Chiropractic Care',pcp:'Referral to Primary Care',neuro:'Referral for Neurology Consultation',ortho:'Referral for Orthopedic Consultation',acu:'Referral for Acupuncture'}[p.type]||'Referral';
   const ask=(p.type==='pt'||p.type==='chiro'||p.type==='acu')?'Please send the initial evaluation and progress notes':'Please send your consultation note and recommendations';
-  return `<div class="lh">${SPINE}<div><div class="pn">${esc(LH.practice)}</div><div class="dr"><b>${esc(LH.doctor)}</b></div><div class="cr">${esc(LH.cred)}</div></div><div class="ct">Phone ${LH.phone}<br>Fax ${LH.fax}<br>NPI ${LH.npi}</div></div>
+  return `<div class="lh">${SPINE}<div><div class="pn">${esc(LH.doctor)}</div><div class="dr"><b>${esc(LH.specialty)}</b></div><div class="cr">${esc(LH.cred)} · ${esc(LH.practice)}</div></div><div class="ct">Phone ${LH.phone}<br>Fax ${LH.fax}<br>NPI ${LH.npi}</div></div>
   <div class="offs">${OFFICES.map(o=>`<div><b>${esc(o.name)}</b><br>${esc(o.addr)}<br>${esc(o.city)}</div>`).join('')}</div>
   <div class="lt"><h1>${title}</h1><div>${esc(pD(r.date).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}))}</div></div>
   ${row('To',to)}
