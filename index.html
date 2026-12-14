@@ -280,6 +280,8 @@ async function rpc(fn,args){
 function dbErr(e){
   if(e&&e.code==='28P01'){lock('The office code has changed. Open the new setup link, or enter the current office passcode.');return}
   if(e&&e.code==='28000'){lock('The office passcode hasn’t been set up yet. Run the last line of setup.sql in Supabase.');return}
+  if(e&&e.code==='23514'){toast(/type/i.test(e.message||'')?'The database doesn’t accept this provider type yet. Run the latest Supabase step, then try again.':'The database rejected that entry: '+(e.message||'a field is too long.'));return}
+  if(e&&e.code&&e.message){toast('That didn’t save: '+e.message);return}
   toast('Couldn’t reach the database. Check the internet connection and try again.');
 }
 async function load(){
