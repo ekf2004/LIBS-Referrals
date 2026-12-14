@@ -159,6 +159,30 @@ end $$;
 revoke execute on function public.rm_get_signature(text), public.rm_set_signature(text, text) from public;
 grant execute on function public.rm_get_signature(text), public.rm_set_signature(text, text) to anon, authenticated;
 
+-- ---------- Google Maps API key for "Search Google" (added Dec 2026) ----------
+create or replace function public.rm_get_gkey(p text) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform rm_guard(p);
+  return (select v from rm_settings where k = 'gkey');
+end $$;
+
+create or replace function public.rm_set_gkey(p text, k text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform rm_guard(p);
+  if k is null or k = '' then
+    delete from rm_settings where rm_settings.k = 'gkey';
+  elsif k !~ '^AIza[A-Za-z0-9_-]{20,60}$' then
+    raise exception 'That is not a Google API key';
+  else
+    insert into rm_settings (k, v) values ('gkey', rm_set_gkey.k) on conflict on constraint rm_settings_pkey do update set v = excluded.v;
+  end if;
+end $$;
+
+revoke execute on function public.rm_get_gkey(text), public.rm_set_gkey(text, text) from public;
+grant execute on function public.rm_get_gkey(text), public.rm_set_gkey(text, text) to anon, authenticated;
+
 -- ---------- office passcode ----------
 -- Type your passcode between the quotes, then run. To change it later, edit and run just this line again.
 insert into public.rm_settings (k, v) values ('passcode', extensions.crypt('TYPE-YOUR-PASSCODE-HERE', extensions.gen_salt('bf'))) on conflict (k) do update set v = excluded.v;

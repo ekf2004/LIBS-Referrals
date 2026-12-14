@@ -135,6 +135,14 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .sig label{display:inline-flex;cursor:pointer}
 .sig input[type=file]{display:none}
 .phi{font-size:13px;color:var(--mute);margin:10px 0 0}
+.gbox{background:var(--panel2);border-radius:12px;padding:12px;margin-bottom:14px;display:grid;gap:8px}
+.gbox .gq{display:flex;gap:8px}
+.gbox .gq input{flex:1}
+.gres{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:260px;overflow:auto}
+.gres button{width:100%;text-align:left;display:block;white-space:normal;min-height:0;padding:8px 10px;border-color:rgba(255,255,255,.16)}
+.gres b{display:block;font-size:15px}
+.gres span{font-size:13px;color:var(--mute)}
+.gnote{font-size:13px;color:var(--mute);margin:0}
 #printout{display:none}
 @media print{
   @page{size:letter;margin:.55in .65in}
@@ -433,6 +441,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#modal').hid
 function form(id){
   const p=id?P.get(id):{type:'chiro'};
   openM(`<h2>${id?'Edit provider':'Add provider'}</h2><p class="sub">The street address places the pin. Without one, it goes at the ZIP’s center and you can move it afterward.</p>
+  ${id?'':'<div id="gbox" class="gbox"></div>'}
   <form id="pf" autocomplete="off"><div class="grid2">
    <label class="full">Name<input id="f-name" required maxlength="120" value="${esc(p.name)}" placeholder="Dr. Jane Smith, DC"></label>
    <div class="full types" role="radiogroup" aria-label="Type">${[['chiro','Chiropractor'],['pt','Physical therapy'],['pcp','Primary care'],['neuro','Neurology'],['other','Other']].map(([t,l])=>`<label><input type="radio" name="f-type" value="${t}" ${p.type===t?'checked':''}>${l}</label>`).join('')}</div>
@@ -448,12 +457,15 @@ function form(id){
   </div><p class="err" id="ferr" hidden></p>
   <div class="btns"><button type="button" data-act="close">Cancel</button><button class="pri" type="submit" id="fsave">${id?'Save changes':'Add to map'}</button></div></form>`,'form',id);
   $('#f-zip').addEventListener('input',e=>{const z=ZBY[e.target.value.trim()];if(z&&!$('#f-town').value)$('#f-town').value=z.c});
+  let gpick=null;
+  if(!id)gSearchUI(r=>{gpick=r});
   $('#pf').addEventListener('submit',async e=>{
     e.preventDefault();const v=k=>$('#f-'+k).value.trim();const zip=v('zip'),addr=v('addr'),err=$('#ferr'),btn=$('#fsave');err.hidden=true;
     if(!v('name')){err.textContent='Add a name.';err.hidden=false;return}
     const moved=!id||(p.addr||'')!==addr||(p.zip||'')!==zip;
     let lat=p.lat,lon=p.lon,src=p.pin_source||'zip';
-    if(moved||lat==null){
+    if(gpick&&gpick.addr===addr&&gpick.zip===zip&&gpick.lat!=null){lat=gpick.lat;lon=gpick.lon;src='address'}
+    else if(moved||lat==null){
       btn.disabled=true;btn.textContent='Finding address…';
       const g=await geocode(addr,v('town')||(ZBY[zip]&&ZBY[zip].c),zip);
       btn.disabled=false;btn.textContent=id?'Save changes':'Add to map';
@@ -585,6 +597,50 @@ async function printLetter(id){
   const rid=await write('rm_add_referral',{d:{provider_id:id,date:r.date,n:1,dir:'out',note:'Referral letter printed'}},$('#rprint'),'Preparing…');
   if(rid){st.lastPlus=rid;toast(`Logged: referred 1 patient to ${p.name}.`,'Undo')}
   setTimeout(()=>{window.print();setTimeout(()=>{if($('#printout').innerHTML){clearLetter()}if(!$('#modal').hidden&&$('#modal').dataset.view==='refer')closeM()},1500)},150);
+}
+
+/* ---------- Google lookup for Add provider (Places API, key kept behind the passcode) ---------- */
+let GK={loaded:false,key:null,missing:false};
+async function loadGKey(){
+  if(GK.loaded)return;
+  try{GK.key=await rpc('rm_get_gkey');GK.loaded=true}
+  catch(e){if(e.code==='PGRST202'||/function/i.test(e.message||'')){GK.missing=true;GK.loaded=true}else throw e}
+}
+function gSearchUI(onPick){
+  const box=$('#gbox');if(!box)return;
+  const draw=()=>{
+    if(GK.missing){box.innerHTML='<p class="gnote"><b style="color:#fff">Search Google</b> needs a one-time setup step in Supabase first. Until then, type the details below.</p>';return}
+    if(!GK.key){box.innerHTML=`<p class="gnote"><b style="color:#fff">Search Google</b> needs a Google Maps API key (one-time setup).</p><div class="gq"><input id="gkey" placeholder="Paste API key (starts with AIza…)" autocomplete="off"><button type="button" class="sm pri" id="gkeysave">Save key</button></div>`;
+      $('#gkeysave').onclick=async()=>{const k=$('#gkey').value.trim();if(!/^AIza[\w-]{20,60}$/.test(k)){toast('That doesn’t look like a Google API key. It starts with AIza.');return}
+        try{await rpc('rm_set_gkey',{k});GK.key=k;draw();toast('Google search is on.')}catch(e){dbErr(e)}};return}
+    box.innerHTML=`<label>Search Google<div class="gq"><input id="gq" placeholder="e.g. Priolo chiropractor Holbrook" autocomplete="off"><button type="button" class="sm pri" id="ggo">Search</button></div></label><ul class="gres" id="gres"></ul><p class="gnote">Fills in name, address, phone and the exact pin. Google doesn’t list fax numbers, so add those yourself.</p>`;
+    const go=async()=>{const q=$('#gq').value.trim();if(!q)return;const out=$('#gres');out.innerHTML='<li class="gnote">Searching…</li>';
+      try{const r=await gSearch(q);GK.last=r;
+        out.innerHTML=r.length?r.map((x,i)=>`<li><button type="button" data-gi="${i}"><b>${esc(x.title)}</b><span>${esc(x.full)}${x.phone?' · '+esc(x.phone):''}</span></button></li>`).join(''):'<li class="gnote">No matches on Long Island. Try the practice name and town.</li>';
+        out.querySelectorAll('[data-gi]').forEach(b=>b.onclick=()=>{const x=GK.last[+b.dataset.gi];fillFromG(x);onPick(x);out.innerHTML=`<li class="gnote">Filled in from Google: <b style="color:#fff">${esc(x.title)}</b>. Check the name and add the fax, then save.</li>`});
+      }catch(e){out.innerHTML=`<li class="gnote" style="color:#ffb3c4">${esc(e.message||'Google search failed.')}</li>`}};
+    $('#ggo').onclick=go;$('#gq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
+    setTimeout(()=>$('#gq')&&$('#gq').focus(),30);
+  };
+  box.innerHTML='<p class="gnote">Loading Google search…</p>';
+  loadGKey().then(draw,()=>{box.innerHTML='<p class="gnote">Google search isn’t available right now. Type the details below.</p>'});
+}
+async function gSearch(q){
+  const res=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':GK.key,'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.addressComponents,places.location,places.nationalPhoneNumber,places.primaryType,places.types'},
+    body:JSON.stringify({textQuery:q,maxResultCount:8,locationBias:{rectangle:{low:{latitude:40.54,longitude:-74.05},high:{latitude:41.2,longitude:-71.8}}}})});
+  const j=await res.json().catch(()=>({}));
+  if(!res.ok){const m=(j.error&&j.error.message)||'';throw new Error(/referer|API_KEY|not authorized|denied|billing|enable/i.test(m)?'Google refused the search: check the API key’s settings (Places API (New) enabled, billing on, and this website allowed). '+m:'Google search failed. '+m)}
+  return (j.places||[]).map(pl=>{const c=t=>(pl.addressComponents||[]).find(a=>(a.types||[]).includes(t));const num=c('street_number'),rt=c('route'),zip=c('postal_code'),town=c('locality')||c('sublocality')||c('neighborhood')||c('administrative_area_level_3');
+    const types=[pl.primaryType,...(pl.types||[])].join(' ');
+    return {title:pl.displayName?pl.displayName.text:'',full:pl.formattedAddress||'',addr:[num&&num.longText,rt&&(rt.shortText||rt.longText)].filter(Boolean).join(' '),zip:zip?zip.longText.slice(0,5):'',town:town?town.longText:'',phone:pl.nationalPhoneNumber||'',
+      lat:pl.location?+pl.location.latitude.toFixed(6):null,lon:pl.location?+pl.location.longitude.toFixed(6):null,
+      type:/chiropract/.test(types)?'chiro':/physiotherap/.test(types)?'pt':null}}).filter(x=>x.lat!=null&&inLI(x.lat,x.lon));
+}
+function fillFromG(x){
+  const set=(k,v)=>{const el=$('#f-'+k);if(el&&v)el.value=v};
+  if(!$('#f-name').value.trim())set('name',x.title);
+  set('practice',x.title);set('addr',x.addr);set('zip',x.zip);set('town',x.town);set('phone',x.phone);
+  if(x.type){const r=document.querySelector(`[name=f-type][value=${x.type}]`);if(r)r.checked=true}
 }
 
 /* ---------- bulk import (CSV / pasted spreadsheet rows) ---------- */
