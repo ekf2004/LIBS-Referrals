@@ -296,6 +296,8 @@ $('#gatef').addEventListener('submit',async e=>{
 /* ---------- geocoding (provider and office street addresses only, never patients) ---------- */
 async function geocode(addr,town,zip){
   if(!addr)return null;
+  // Suite/unit numbers and notes in parentheses confuse the address lookup, so drop them.
+  addr=addr.replace(/\([^)]*\)/g,' ').replace(/,?\s*(suite|ste\.?|unit|apt\.?|floor|fl\.?|#)\s*[\w-]+/gi,' ').replace(/\s{2,}/g,' ').replace(/\s+,/g,',').trim().replace(/,$/,'');
   try{
     const q=encodeURIComponent([addr,town,'NY',zip].filter(Boolean).join(', '));
     const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q='+q,{headers:{'Accept-Language':'en'}});
