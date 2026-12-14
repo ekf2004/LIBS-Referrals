@@ -143,6 +143,15 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .sig label{display:inline-flex;cursor:pointer}
 .sig input[type=file]{display:none}
 .phi{font-size:13px;color:var(--mute);margin:10px 0 0}
+.sigopts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.sigopt{background:#fff;border:2px solid transparent;border-radius:10px;min-height:84px;display:flex;align-items:center;justify-content:center;padding:8px;width:100%}
+.sigopt img{max-height:64px;max-width:100%}
+.sigopt.on{border-color:var(--chiro);box-shadow:0 0 0 3px rgba(143,211,255,.35)}
+.sigopt:hover{background:#f2f7fc}
+.sigpad{position:relative;background:#fff;border-radius:10px;height:200px;touch-action:none}
+.sigpad canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.sigbase{position:absolute;left:28px;right:16px;bottom:52px;border-bottom:1.5px solid #9aa6b5;pointer-events:none}
+.sigx{position:absolute;left:10px;bottom:52px;color:#9aa6b5;font-size:20px;line-height:1;pointer-events:none}
 .gbox{background:var(--panel2);border-radius:12px;padding:12px;margin-bottom:14px;display:grid;gap:8px}
 .gbox .gq{display:flex;gap:8px}
 .gbox .gq input{flex:1}
@@ -178,8 +187,9 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .req{margin:16px 0 0;font-size:10.5pt}
 .sg{margin-top:26px;display:grid;grid-template-columns:3.2in 1fr;gap:20px;align-items:end;break-inside:avoid}
 .sg .line{border-bottom:1px solid #111;height:62px;display:flex;align-items:flex-end}
-.sg .line img{max-height:60px;max-width:100%;image-rendering:auto}
-.sg .nm{font-size:10.5pt;margin-top:4px}
+.sg .line{position:relative;overflow:visible}
+.sg .line img{max-height:58px;max-width:100%;margin-bottom:-9px;position:relative}
+.sg .nm{font-size:10.5pt;margin-top:12px}
 .sg .nm span{display:block;font-size:9pt;color:#444}
 .conf{margin-top:28px;font-size:7.5pt;color:#555;border-top:1px solid #c9d3de;padding-top:6px}
 @media(max-width:1180px){#card:not([hidden])~.legend{display:none}}
@@ -582,15 +592,17 @@ async function inkify(src,maxW,maxH){
   const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);
   return o.toDataURL('image/png');
 }
+// Digital signatures (typed, drawn, or already-cleaned uploads) have a transparent background; only old photo uploads need cleaning.
+async function hasClearCorner(src){try{const i=await new Promise((res,rej)=>{const m=new Image();m.onload=()=>res(m);m.onerror=rej;m.src=src});const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);return g.getImageData(0,0,1,1).data[3]<20&&g.getImageData(i.width-1,i.height-1,1,1).data[3]<20}catch(e){return false}}
 async function loadSig(){
   if(SIG.loaded)return;
-  try{SIG.img=await rpc('rm_get_signature');SIG.loaded=true;if(SIG.img){try{SIG.img=await inkify(SIG.img)}catch(e){}}}
+  try{SIG.img=await rpc('rm_get_signature');SIG.loaded=true;if(SIG.img&&!(await hasClearCorner(SIG.img))){try{SIG.img=await inkify(SIG.img)}catch(e){}}}
   catch(e){if(e.code==='PGRST202'||/function/i.test(e.message||'')){SIG.missing=true;SIG.loaded=true}else throw e}
 }
 const SPINE='<svg viewBox="0 0 32 34" fill="none" stroke="#2d8cf0" stroke-width="2.4"><ellipse cx="16" cy="5" rx="5" ry="3"/><ellipse cx="16" cy="12" rx="4.5" ry="2.5"/><ellipse cx="16" cy="18.5" rx="4" ry="2.2"/><ellipse cx="16" cy="24.5" rx="3.5" ry="2"/><ellipse cx="16" cy="30" rx="3" ry="1.5"/></svg>';
 function sigRow(){
   if(SIG.missing)return '<div class="sig">The signature feature needs one setup step in Supabase. Until then, letters print with a blank signature line.</div>';
-  return `<div class="sig">${SIG.img?`<img src="${esc(SIG.img)}" alt="Signature on file"><span>Signature on file</span>`:'<span>No signature on file. Letters print with a blank line to sign.</span>'}<label><input type="file" id="sigfile" accept="image/*"><span class="btn" style="border:1px solid rgba(255,255,255,.26);border-radius:10px;padding:6px 11px;color:#fff">${SIG.img?'Replace':'Add signature image'}</span></label>${SIG.img?'<button type="button" class="sm" data-act="delsig">Remove</button>':''}</div>`;
+  return `<div class="sig">${SIG.img?`<img src="${esc(SIG.img)}" alt="Signature on file"><span>Signature on file</span>`:'<span>No signature on file. Letters print with a blank line to sign.</span>'}<button type="button" class="sm" data-act="sigedit">${SIG.img?'Change signature':'Create signature'}</button>${SIG.img?'<button type="button" class="sm" data-act="delsig">Remove</button>':''}</div>`;
 }
 async function refer(id){
   const p=P.get(id);if(!p)return;
@@ -616,17 +628,82 @@ async function refer(id){
   $('#rf').addEventListener('submit',e=>{e.preventDefault();printLetter(id)});
   setTimeout(()=>$('#r-name').focus(),30);
 }
-function wireSig(id){
-  const f=$('#sigfile');if(!f)return;
-  f.addEventListener('change',async()=>{
-    const file=f.files&&f.files[0];if(!file)return;
-    try{
-      const url=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(file)});
-      const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
-      let png=await inkify(url,1400,450);if(png.length>590000)png=await inkify(url,900,300);
-      await rpc('rm_set_signature',{img:png});SIG.img=png;keepForm(()=>refer(id));toast('Signature saved. It will print on every referral letter.');
-    }catch(e){if(e&&e.code)dbErr(e);else toast('That image couldn’t be read. Try a PNG or JPG photo of the signature.')}
-  });
+function wireSig(id){}
+const SIGINK='#14203d';
+const SIGFONTS=[['Mrs Saint Delafield',110],['Herr Von Muellerhoff',110],['Allura',96],['Homemade Apple',70]];
+let SIGFONTP=null;
+function loadSigFonts(){
+  if(!SIGFONTP)SIGFONTP=new Promise(res=>{const l=document.createElement('link');l.id='sigfonts';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Allura&family=Herr+Von+Muellerhoff&family=Homemade+Apple&family=Mrs+Saint+Delafield&display=swap';l.onload=res;l.onerror=res;document.head.appendChild(l);setTimeout(res,6000)})
+    .then(()=>Promise.all(SIGFONTS.map(([f,sz])=>document.fonts.load(`${sz}px "${f}"`,'Eric Fanaee').catch(()=>{}))));
+  return SIGFONTP;
+}
+function cropPNG(c,pad){
+  const g=c.getContext('2d'),d=g.getImageData(0,0,c.width,c.height).data;let x0=c.width,y0=c.height,x1=-1,y1=-1;
+  for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(d[(y*c.width+x)*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(x1<0)return null;pad=pad||10;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(c.width-1,x1+pad);y1=Math.min(c.height-1,y1+pad);
+  const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);return o.toDataURL('image/png');
+}
+function typedSig(text,font,size){
+  const k=2,c=document.createElement('canvas'),g=c.getContext('2d');g.font=`${size*k}px "${font}"`;
+  c.width=Math.ceil(g.measureText(text).width+size*k*1.2);c.height=Math.ceil(size*k*2.2);
+  g.font=`${size*k}px "${font}"`;g.fillStyle=SIGINK;g.textBaseline='alphabetic';g.fillText(text,size*k*.5,size*k*1.45);
+  return cropPNG(c,12);
+}
+let SIGBACK=null,SIGSTROKES=[];
+function sigEditor(){
+  const id=$('#modal').dataset.pid,vals={};['r-name','r-dx','r-icd','r-date','r-req','r-freq','r-prec','r-notes'].forEach(k=>{const el=$('#'+k);if(el)vals[k]=el.value});
+  SIGBACK={id,vals};SIGSTROKES=[];
+  openM(`<h2>Your signature</h2><p class="sub">This prints on every referral letter, resting on the signature line.</p>
+  <div class="seg sigtabs" id="sigtabs"><button type="button" data-st="type" class="on">Type</button><button type="button" data-st="draw">Draw</button><button type="button" data-st="upload">Upload photo</button></div>
+  <div id="sigpane" style="margin-top:12px"></div><p class="err" id="sigerr" hidden></p>
+  <div class="btns"><button type="button" data-act="sigback">Cancel</button><button type="button" class="pri" data-act="sigsave" id="sigsave">Save signature</button></div>`,'sig',id);
+  $('#sigtabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('#sigtabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));sigPane(b.dataset.st)});
+  sigPane('type');
+}
+let SIGMODE='type',SIGPICK=0;
+async function sigPane(m){
+  SIGMODE=m;const pane=$('#sigpane');
+  if(m==='type'){
+    pane.innerHTML=`<label>Name as it should appear<input id="sig-text" value="Eric Fanaee" autocomplete="off"></label><div class="sigopts" id="sigopts"><p class="gnote">Loading styles…</p></div>`;
+    await loadSigFonts();
+    const draw=()=>{const t=$('#sig-text').value.trim()||'Eric Fanaee';$('#sigopts').innerHTML=SIGFONTS.map(([f,sz],i)=>{const u=typedSig(t,f,sz);return `<button type="button" class="sigopt${i===SIGPICK?' on':''}" data-si="${i}">${u?`<img src="${u}" alt="">`:''}</button>`}).join('');
+      $('#sigopts').querySelectorAll('[data-si]').forEach(b=>b.onclick=()=>{SIGPICK=+b.dataset.si;$('#sigopts').querySelectorAll('.sigopt').forEach(x=>x.classList.toggle('on',x===b))})};
+    draw();$('#sig-text').addEventListener('input',draw);
+  }else if(m==='draw'){
+    pane.innerHTML=`<div class="sigpad"><canvas id="sigcv"></canvas><div class="sigbase"></div><span class="sigx">×</span></div><div class="btns" style="margin-top:8px;justify-content:space-between"><span class="gnote">Sign above the line with a mouse, trackpad, finger or stylus.</span><button type="button" class="sm" id="sigclear">Clear</button></div>`;
+    const cv=$('#sigcv'),r=cv.getBoundingClientRect(),K=3;cv.width=Math.round(r.width*K);cv.height=Math.round(r.height*K);const g=cv.getContext('2d');
+    SIGSTROKES=[];let cur=null;
+    const paint=(ctx,sc)=>{ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);ctx.strokeStyle=SIGINK;ctx.lineCap='round';ctx.lineJoin='round';
+      for(const st of SIGSTROKES){if(!st.length)continue;ctx.lineWidth=3.2*sc;ctx.beginPath();ctx.moveTo(st[0][0]*sc,st[0][1]*sc);
+        if(st.length===1){ctx.lineTo(st[0][0]*sc+.1,st[0][1]*sc)}
+        for(let i=1;i<st.length-1;i++){const mx=(st[i][0]+st[i+1][0])/2,my=(st[i][1]+st[i+1][1])/2;ctx.quadraticCurveTo(st[i][0]*sc,st[i][1]*sc,mx*sc,my*sc)}
+        if(st.length>1){const l=st[st.length-1];ctx.lineTo(l[0]*sc,l[1]*sc)}ctx.stroke()}};
+    const pt=e=>{const b=cv.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top]};
+    cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);cur=[pt(e)];SIGSTROKES.push(cur);paint(g,K)});
+    cv.addEventListener('pointermove',e=>{if(!cur)return;const p=pt(e),l=cur[cur.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>1.2){cur.push(p);paint(g,K)}});
+    const end=()=>{cur=null};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+    $('#sigclear').onclick=()=>{SIGSTROKES=[];paint(g,K)};
+    sigPane.exportDraw=()=>{if(!SIGSTROKES.length)return null;const o=document.createElement('canvas');o.width=cv.width;o.height=cv.height;paint(o.getContext('2d'),K);return cropPNG(o,12)};
+  }else{
+    pane.innerHTML=`<label>Photo or scan of your signature<input type="file" id="sigfile" accept="image/*"></label><p class="gnote" style="margin-top:8px">Black pen on white paper, photographed straight on. The paper is removed automatically.</p><div id="sigprev"></div>`;
+    $('#sigfile').addEventListener('change',async()=>{const f=$('#sigfile').files[0];if(!f)return;const url=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(f)});
+      let png=await inkify(url,1400,450);if(png.length>590000)png=await inkify(url,900,300);sigPane.upload=png;$('#sigprev').innerHTML=`<div class="sigopt on" style="margin-top:10px"><img src="${png}" alt=""></div>`});
+  }
+}
+async function sigSave(btn){
+  const err=$('#sigerr');err.hidden=true;let png=null;
+  if(SIGMODE==='type'){const [f,sz]=SIGFONTS[SIGPICK];png=typedSig(($('#sig-text').value.trim()||'Eric Fanaee'),f,sz)}
+  else if(SIGMODE==='draw')png=sigPane.exportDraw&&sigPane.exportDraw();
+  else png=sigPane.upload||null;
+  if(!png){err.textContent=SIGMODE==='draw'?'Sign in the box first.':SIGMODE==='upload'?'Choose a photo first.':'Type your name first.';err.hidden=false;return}
+  if(png.length>590000){err.textContent='That signature is too large. Try a shorter stroke or the Type option.';err.hidden=false;return}
+  btn.disabled=true;btn.textContent='Saving…';
+  try{await rpc('rm_set_signature',{img:png});SIG.img=png;toast('Signature saved. It prints on every referral letter.');sigBack()}
+  catch(e){dbErr(e);btn.disabled=false;btn.textContent='Save signature'}
+}
+async function sigBack(){
+  const b=SIGBACK;SIGBACK=null;if(!b||!P.has(b.id)){closeM();return}
+  await refer(b.id);Object.entries(b.vals).forEach(([k,v])=>{const el=$('#'+k);if(el)el.value=v});
 }
 function keepForm(fn){
   const ids=['r-name','r-dx','r-icd','r-date','r-req','r-freq','r-prec','r-notes'],v={};ids.forEach(k=>{const el=$('#'+k);if(el)v[k]=el.value});
@@ -762,6 +839,9 @@ document.addEventListener('click',async e=>{
   else if(a==='edit')form(pid);
   else if(a==='open')details(pid);
   else if(a==='refer'){e.stopPropagation();refer(pid)}
+  else if(a==='sigedit')sigEditor();
+  else if(a==='sigback')sigBack();
+  else if(a==='sigsave')sigSave(b);
   else if(a==='delsig'){try{await rpc('rm_set_signature',{img:''});SIG.img=null;keepForm(()=>refer($('#modal').dataset.pid));toast('Signature removed.')}catch(x){dbErr(x)}}
   else if(a==='desel')select(null);
   else if(a==='lock')lock();
