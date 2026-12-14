@@ -132,6 +132,30 @@ grant execute on function public.rm_check(text), public.rm_get(text),
   public.rm_save_provider(text, jsonb), public.rm_delete_provider(text, uuid),
   public.rm_add_referral(text, jsonb), public.rm_delete_referral(text, uuid) to anon, authenticated;
 
+-- ---------- signature image for referral letters (added Dec 2026) ----------
+create or replace function public.rm_get_signature(p text) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform rm_guard(p);
+  return (select v from rm_settings where k = 'signature');
+end $$;
+
+create or replace function public.rm_set_signature(p text, img text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform rm_guard(p);
+  if img is null or img = '' then
+    delete from rm_settings where k = 'signature';
+  elsif left(img, 22) <> 'data:image/png;base64,' or length(img) > 600000 then
+    raise exception 'Signature must be a PNG image under 450 KB';
+  else
+    insert into rm_settings (k, v) values ('signature', img) on conflict (k) do update set v = excluded.v;
+  end if;
+end $$;
+
+revoke execute on function public.rm_get_signature(text), public.rm_set_signature(text, text) from public;
+grant execute on function public.rm_get_signature(text), public.rm_set_signature(text, text) to anon, authenticated;
+
 -- ---------- office passcode ----------
 -- Type your passcode between the quotes, then run. To change it later, edit and run just this line again.
 insert into public.rm_settings (k, v) values ('passcode', extensions.crypt('TYPE-YOUR-PASSCODE-HERE', extensions.gen_salt('bf'))) on conflict (k) do update set v = excluded.v;
