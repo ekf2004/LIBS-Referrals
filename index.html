@@ -178,7 +178,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
     <button type="submit" class="pri">Find nearest</button>
     <button type="button" data-act="pick">Pick on map</button>
   </form>
-  <div class="hbtns"><button type="button" data-act="add" class="needwrite">Add provider</button><button type="button" data-act="share" title="Copy a link that unlocks the map on another computer or phone">Share access</button><button type="button" data-act="lock" title="Forget the passcode on this computer">Lock</button></div>
+  <div class="hbtns"><button type="button" data-act="add" class="needwrite">Add provider</button><button type="button" data-act="import" title="Add many providers from a spreadsheet or CSV file">Import</button><button type="button" data-act="share" title="Copy a link that unlocks the map on another computer or phone">Share access</button><button type="button" data-act="lock" title="Forget the passcode on this computer">Lock</button></div>
   <datalist id="ziplist"></datalist>
 </header>
 <main>
@@ -585,6 +585,49 @@ async function printLetter(id){
   setTimeout(()=>{window.print();setTimeout(()=>{if($('#printout').innerHTML){clearLetter()}if(!$('#modal').hidden&&$('#modal').dataset.view==='refer')closeM()},1500)},150);
 }
 
+/* ---------- bulk import (CSV / pasted spreadsheet rows) ---------- */
+function parseTable(txt){
+  txt=txt.replace(/^\uFEFF/,'');const first=txt.split(/\r?\n/)[0]||'';const sep=(first.match(/\t/g)||[]).length>(first.match(/,/g)||[]).length?'\t':',';
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<txt.length;i++){const c=txt[i];
+    if(q){if(c==='"'){if(txt[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===sep){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x.trim()))rows.push(row);row=[]}else f+=c}
+  row.push(f);if(row.some(x=>x.trim()))rows.push(row);
+  if(rows.length<2)return [];
+  const H=rows[0].map(h=>h.trim().toLowerCase().replace(/[^a-z]/g,''));
+  const col=(...names)=>H.findIndex(h=>names.includes(h));
+  const ix={name:col('name','provider','providername','doctor'),type:col('type','specialty','category'),practice:col('practice','practicename','office','group'),addr:col('address','street','streetaddress','addr'),town:col('town','city'),zip:col('zip','zipcode','postalcode'),phone:col('phone','telephone','tel'),fax:col('fax'),email:col('email'),notes:col('notes','note'),pref:col('preferred','pref')};
+  const typ=v=>{v=String(v||'').toLowerCase();return /chiro|\bdc\b/.test(v)?'chiro':/physical|\bpt\b|therap|rehab/.test(v)?'pt':/neuro/.test(v)?'neuro':/pcp|primary|family|internal|internist|general/.test(v)?'pcp':v?'other':'chiro'};
+  return rows.slice(1).map(r=>{const g=k=>ix[k]>=0?String(r[ix[k]]||'').trim():'';const zip=(g('zip').match(/\d{5}/)||[''])[0];
+    return {name:g('name'),type:typ(g('type')),practice:g('practice'),addr:g('addr'),town:g('town')||(ZBY[zip]?ZBY[zip].c:''),zip,phone:g('phone'),fax:g('fax'),email:g('email'),notes:g('notes'),pref:/^(y|yes|true|1|x)$/i.test(g('pref'))}}).filter(r=>r.name);
+}
+let IMP=[];
+function importForm(){
+  openM(`<h2>Import providers</h2><p class="sub">Pick a CSV file, or paste rows copied from a spreadsheet. The first row must be headings: <b>Name</b>, <b>Type</b> (chiro, PT, PCP or neuro), Practice, Address, Town, ZIP, Phone, Fax, Email, Notes.</p>
+  <label>CSV file<input type="file" id="impfile" accept=".csv,.tsv,.txt,text/csv"></label>
+  <label style="margin-top:10px">Or paste rows<textarea id="imptext" placeholder="Name	Type	Practice	Address	Town	ZIP	Phone	Fax"></textarea></label>
+  <div id="impprev" class="phi"></div><p class="err" id="imperr" hidden></p>
+  <div class="btns"><button data-act="close">Cancel</button><button class="pri" id="impgo" data-act="impgo" disabled>Import</button></div>`,'import');
+  const show=txt=>{IMP=parseTable(txt);const ex=new Set([...P.values()].map(p=>(p.name+'|'+(p.zip||'')).toLowerCase()));
+    IMP.forEach(r=>r.dup=ex.has((r.name+'|'+r.zip).toLowerCase()));const n=IMP.filter(r=>!r.dup).length,d=IMP.length-n;
+    $('#impprev').innerHTML=IMP.length?`<b style="color:#fff">${n} new provider${n===1?'':'s'} ready</b>${d?` · ${d} already on the map, will be skipped`:''}<br>${IMP.filter(r=>!r.dup).slice(0,6).map(r=>esc(r.name)+' <span style="opacity:.7">('+esc(TYPE[r.type])+(r.town?', '+esc(r.town):'')+')</span>').join('<br>')}${n>6?'<br>…and '+(n-6)+' more':''}`:'No rows found. Check that the first row has the headings.';
+    const b=$('#impgo');b.disabled=!n;b.textContent=n?`Import ${n}`:'Import'};
+  $('#imptext').addEventListener('input',e=>show(e.target.value));
+  $('#impfile').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(f)show(await f.text())});
+}
+async function importGo(btn){
+  const rows=IMP.filter(r=>!r.dup);if(!rows.length||st.busy)return;st.busy=true;btn.disabled=true;let ok=0,zipOnly=[],failed=[];
+  for(let i=0;i<rows.length;i++){const r=rows[i];btn.textContent=`Adding ${i+1} of ${rows.length}…`;
+    let lat=null,lon=null,src='zip';const g=await geocode(r.addr,r.town,r.zip);
+    if(g){[lat,lon]=g;src='address'}else if(ZBY[r.zip]){const z=ZBY[r.zip],a=(i*2.39996)%6.283,rr=.002+(i%7)/2500;lat=+(z.lat+Math.sin(a)*rr).toFixed(6);lon=+(z.lon+Math.cos(a)*rr*1.3).toFixed(6);zipOnly.push(r.name)}
+    else{failed.push(r.name);continue}
+    try{await rpc('rm_save_provider',{d:{...r,id:'',lat,lon,pin_source:src}});ok++}catch(e){if(e.code==='28P01'||e.code==='28000'){st.busy=false;dbErr(e);return}failed.push(r.name)}
+    await new Promise(res=>setTimeout(res,1100));
+  }
+  st.busy=false;try{await load()}catch(e){}
+  openM(`<h2>Import finished</h2><p class="sub"><b style="color:#fff">${ok} added to the map.</b></p>${zipOnly.length?`<p class="phi">Address not found, pinned at the ZIP center (use Move pin): ${zipOnly.map(esc).join(', ')}</p>`:''}${failed.length?`<p class="err">Not added (no usable address or ZIP): ${failed.map(esc).join(', ')}</p>`:''}<div class="btns"><button class="pri" data-act="close">Done</button></div>`,'import');
+}
+
 /* ---------- actions ---------- */
 let delArm=null;
 document.addEventListener('click',async e=>{
@@ -600,6 +643,8 @@ document.addEventListener('click',async e=>{
   else if(a==='delsig'){try{await rpc('rm_set_signature',{img:''});SIG.img=null;keepForm(()=>refer($('#modal').dataset.pid));toast('Signature removed.')}catch(x){dbErr(x)}}
   else if(a==='desel')select(null);
   else if(a==='lock')lock();
+  else if(a==='import')importForm();
+  else if(a==='impgo')importGo(b);
   else if(a==='share'){
     const link=location.origin+location.pathname+'#key='+encodeURIComponent(PASS);
     openM(`<h2>Share access</h2><p class="sub">Send this link to someone who should use the map. Opening it once unlocks that computer or phone, and it stays unlocked. Share it only with your staff: anyone with the link can use the map and print signed referrals.</p>
