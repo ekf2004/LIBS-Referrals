@@ -3,5 +3,5 @@
 // passcode-protected functions in setup.sql, never read the tables directly.
 window.RM_CONFIG = {
   url: "https://thgegispahfavdibjdta.supabase.co",
-  key: ""   // anon public key (eyJ...) or publishable key (sb_publishable_...)
+  key: "sb_publishable_yISbsRHSMfQWpvNOAHABLg_fs1UbcSh"
 };
