@@ -573,8 +573,6 @@ async function refer(id){
   openM(`<h2>Refer a patient</h2><p class="sub">To <b>${esc(p.name)}</b>${p.practice?' · '+esc(p.practice):''}${p.fax?' · Fax '+esc(p.fax):''}</p>
   <form id="rf" autocomplete="off"><div class="grid2">
    <label class="full">Patient name<input id="r-name" required autocomplete="off"></label>
-   <label>Date of birth (optional)<input id="r-dob" type="date" max="${today()}"></label>
-   <label>Patient phone (optional)<input id="r-phone" type="tel" autocomplete="off"></label>
    <label class="full">Diagnosis<input id="r-dx" required placeholder="e.g. Lumbar radiculopathy, left L5" autocomplete="off"></label>
    <label>ICD-10 code(s)<input id="r-icd" placeholder="e.g. M54.16" autocomplete="off"></label>
    <label>Referral date<input id="r-date" type="date" value="${today()}" required></label>
@@ -607,7 +605,7 @@ function wireSig(id){
   });
 }
 function keepForm(fn){
-  const ids=['r-name','r-dob','r-phone','r-dx','r-icd','r-date','r-req','r-freq','r-prec','r-notes'],v={};ids.forEach(k=>{const el=$('#'+k);if(el)v[k]=el.value});
+  const ids=['r-name','r-dx','r-icd','r-date','r-req','r-freq','r-prec','r-notes'],v={};ids.forEach(k=>{const el=$('#'+k);if(el)v[k]=el.value});
   fn();ids.forEach(k=>{const el=$('#'+k);if(el&&v[k]!=null)el.value=v[k]});
 }
 function letterHTML(p,r){
@@ -632,7 +630,7 @@ function clearLetter(){const o=$('#printout');o.innerHTML=''}
 window.addEventListener('afterprint',()=>{if($('#printout').innerHTML){clearLetter();if(!$('#modal').hidden&&$('#modal').dataset.view==='refer')closeM()}});
 async function printLetter(id){
   const p=P.get(id),v=k=>$('#r-'+k).value.trim(),err=$('#rerr');err.hidden=true;
-  const r={name:v('name'),dob:v('dob'),phone:v('phone'),dx:v('dx'),icd:v('icd'),date:v('date')||today(),req:v('req'),freq:v('freq'),prec:v('prec'),notes:v('notes')};
+  const r={name:v('name'),dx:v('dx'),icd:v('icd'),date:v('date')||today(),req:v('req'),freq:v('freq'),prec:v('prec'),notes:v('notes')};
   if(!r.name||!r.dx){err.textContent='Patient name and diagnosis are needed.';err.hidden=false;return}
   $('#printout').innerHTML=letterHTML(p,r);
   const rid=await write('rm_add_referral',{d:{provider_id:id,date:r.date,n:1,dir:'out',note:'Referral letter printed'}},$('#rprint'),'Preparing…');
