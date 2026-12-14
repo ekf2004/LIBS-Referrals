@@ -602,7 +602,7 @@ async function loadSig(){
 const SPINE='<svg viewBox="0 0 32 34" fill="none" stroke="#2d8cf0" stroke-width="2.4"><ellipse cx="16" cy="5" rx="5" ry="3"/><ellipse cx="16" cy="12" rx="4.5" ry="2.5"/><ellipse cx="16" cy="18.5" rx="4" ry="2.2"/><ellipse cx="16" cy="24.5" rx="3.5" ry="2"/><ellipse cx="16" cy="30" rx="3" ry="1.5"/></svg>';
 function sigRow(){
   if(SIG.missing)return '<div class="sig">The signature feature needs one setup step in Supabase. Until then, letters print with a blank signature line.</div>';
-  return `<div class="sig">${SIG.img?`<img src="${esc(SIG.img)}" alt="Signature on file"><span>Signature on file</span>`:'<span>No signature on file. Letters print with a blank line to sign.</span>'}<button type="button" class="sm" data-act="sigedit">${SIG.img?'Change signature':'Create signature'}</button>${SIG.img?'<button type="button" class="sm" data-act="delsig">Remove</button>':''}</div>`;
+  return `<div class="sig">${SIG.img?`<img src="${esc(SIG.img)}" alt="Signature on file"><span>Signature on file</span>`:'<span>No signature on file. Letters print with a blank line to sign.</span>'}<button type="button" class="sm" tabindex="-1" data-act="sigedit">${SIG.img?'Change signature':'Create signature'}</button>${SIG.img?'<button type="button" class="sm" tabindex="-1" data-act="delsig">Remove</button>':''}</div>`;
 }
 async function refer(id){
   const p=P.get(id);if(!p)return;
@@ -613,17 +613,17 @@ async function refer(id){
   <form id="rf" autocomplete="off"><div class="grid2">
    <label class="full">Patient name<input id="r-name" required autocomplete="off"></label>
    <label class="full">Diagnosis<input id="r-dx" required placeholder="e.g. Lumbar radiculopathy, left L5" autocomplete="off"></label>
-   <label>ICD-10 code(s)<input id="r-icd" placeholder="e.g. M54.16" autocomplete="off"></label>
-   <label>Referral date<input id="r-date" type="date" value="${today()}" required></label>
-   <label class="full">Request<input id="r-req" value="${esc(def)}"></label>
-   <label class="full">Frequency and duration${freq?'':' (optional)'}<input id="r-freq" value="${freq}"></label>
-   <label class="full">Precautions<input id="r-prec" placeholder="e.g. No high-velocity manipulation of the cervical spine" autocomplete="off"></label>
+   <label>ICD-10 code(s)<input id="r-icd" tabindex="-1" placeholder="e.g. M54.16" autocomplete="off"></label>
+   <label>Referral date<input id="r-date" tabindex="-1" type="date" value="${today()}" required></label>
+   <label class="full">Request<input id="r-req" tabindex="-1" value="${esc(def)}"></label>
+   <label class="full">Frequency and duration${freq?'':' (optional)'}<input id="r-freq" tabindex="-1" value="${freq}"></label>
+   <label class="full">Precautions<input id="r-prec" tabindex="-1" placeholder="e.g. No high-velocity manipulation of the cervical spine" autocomplete="off"></label>
    <label class="full">Notes to the provider<textarea id="r-notes" autocomplete="off"></textarea></label>
   </div>
   <div style="margin-top:12px">${sigRow()}</div>
   <p class="phi">The patient’s name is saved with this referral so you can look it up later. The diagnosis and the rest of the letter aren’t saved.</p>
   <p class="err" id="rerr" hidden></p>
-  <div class="btns"><button type="button" data-act="close">Cancel</button><button class="pri" type="submit" id="rprint">Print referral</button></div></form>`,'refer',id);
+  <div class="btns"><button type="button" tabindex="-1" data-act="close">Cancel</button><button class="pri" type="submit" id="rprint">Print referral</button></div></form>`,'refer',id);
   wireSig(id);
   $('#rf').addEventListener('submit',e=>{e.preventDefault();printLetter(id)});
   setTimeout(()=>$('#r-name').focus(),30);
