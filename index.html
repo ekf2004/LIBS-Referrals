@@ -162,6 +162,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 #printout{font:11pt/1.45 "Hanken Grotesk",Arial,sans-serif;background:#fff}
 .lh{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding-bottom:10px;border-bottom:3px solid #1e3a5f}
 .lh svg{width:38px;height:46px}
+.lh .hs{width:.95in;height:.95in;border-radius:50%;object-fit:cover;object-position:50% 35%;border:2px solid #1e3a5f;display:block}
 .lh .pn{font-size:22pt;font-weight:800;letter-spacing:-.01em;color:#1e3a5f;line-height:1.05}
 .lh .dr{font-size:12pt;margin-top:3px;color:#1e3a5f}
 .lh .cr{font-size:9pt;color:#555}
@@ -620,7 +621,7 @@ function letterHTML(p,r){
   const to=[`<b>${esc(p.name)}</b>`,p.practice&&esc(p.practice),p.addr&&esc(p.addr),[p.town,'NY',p.zip].filter(Boolean).map(esc).join(' '),[p.phone&&'Phone '+esc(p.phone),p.fax&&'Fax '+esc(p.fax)].filter(Boolean).join(' · ')].filter(Boolean).join('<br>');
   const title={pt:'Referral for Physical Therapy',chiro:'Referral for Chiropractic Care',pcp:'Referral to Primary Care',neuro:'Referral for Neurology Consultation',ortho:'Referral for Orthopedic Consultation',acu:'Referral for Acupuncture'}[p.type]||'Referral';
   const ask=(p.type==='pt'||p.type==='chiro'||p.type==='acu')?'Please send the initial evaluation and progress notes':'Please send your consultation note and recommendations';
-  return `<div class="lh">${SPINE}<div><div class="pn">${esc(LH.doctor)}</div><div class="dr"><b>${esc(LH.specialty)}</b></div><div class="cr">${esc(LH.cred)} · ${esc(LH.practice)}</div></div><div class="ct">Phone ${LH.phone}<br>Fax ${LH.fax}<br>NPI ${LH.npi}</div></div>
+  return `<div class="lh"><img class="hs" src="headshot.jpg" alt=""><div><div class="pn">${esc(LH.doctor)}</div><div class="dr"><b>${esc(LH.specialty)}</b></div><div class="cr">${esc(LH.cred)} · ${esc(LH.practice)}</div></div><div class="ct">Phone ${LH.phone}<br>Fax ${LH.fax}<br>NPI ${LH.npi}</div></div>
   <div class="offs">${OFFICES.map(o=>`<div><b>${esc(o.name)}</b><br>${esc(o.addr)}<br>${esc(o.city)}</div>`).join('')}</div>
   <div class="lt"><h1>${title}</h1><div>${esc(pD(r.date).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}))}</div></div>
   ${row('To',to)}
@@ -640,6 +641,7 @@ async function printLetter(id){
   const r={name:v('name'),dx:v('dx'),icd:v('icd'),date:v('date')||today(),req:v('req'),freq:v('freq'),prec:v('prec'),notes:v('notes')};
   if(!r.name||!r.dx){err.textContent='Patient name and diagnosis are needed.';err.hidden=false;return}
   $('#printout').innerHTML=letterHTML(p,r);
+  const hs=$('#printout .hs');if(hs){try{await hs.decode()}catch(e){hs.remove()}}
   const rid=await write('rm_add_referral',{d:{provider_id:id,date:r.date,n:1,dir:'out',note:'Referral letter printed',patient:r.name.slice(0,120)}},$('#rprint'),'Preparing…');
   if(rid){st.lastPlus=rid;toast(`Logged: referred 1 patient to ${p.name}.`,'Undo')}
   setTimeout(()=>{window.print();setTimeout(()=>{if($('#printout').innerHTML){clearLetter()}if(!$('#modal').hidden&&$('#modal').dataset.view==='refer')closeM()},1500)},150);
@@ -789,6 +791,7 @@ function hideToast(){$('#toast').hidden=true}
 /* ---------- boot ---------- */
 $('#ziplist').innerHTML=ZIPS.map(z=>`<option value="${esc(z.z)} ${esc(z.c)}">`).join('');
 drawOffices();render();setStyle(STYLE);
+new Image().src='headshot.jpg';
 if(!CFG.url||!CFG.key){$('#gatemsg').textContent='This map isn’t connected to its database yet. Add the Supabase URL and key to config.js.';$('#gatef').hidden=true;$('#gate').hidden=false}
 else if(!PASS)lock();
 else load().catch(dbErr);
