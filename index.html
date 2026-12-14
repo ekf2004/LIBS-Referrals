@@ -514,13 +514,13 @@ async function refer(id){
   openM(`<h2>Refer a patient</h2><p class="sub">To <b>${esc(p.name)}</b>${p.practice?' · '+esc(p.practice):''}${p.fax?' · Fax '+esc(p.fax):''}</p>
   <form id="rf" autocomplete="off"><div class="grid2">
    <label class="full">Patient name<input id="r-name" required autocomplete="off"></label>
-   <label>Date of birth<input id="r-dob" type="date" required max="${today()}"></label>
-   <label>Patient phone<input id="r-phone" type="tel" autocomplete="off"></label>
+   <label>Date of birth (optional)<input id="r-dob" type="date" max="${today()}"></label>
+   <label>Patient phone (optional)<input id="r-phone" type="tel" autocomplete="off"></label>
    <label class="full">Diagnosis<input id="r-dx" required placeholder="e.g. Lumbar radiculopathy, left L5" autocomplete="off"></label>
    <label>ICD-10 code(s)<input id="r-icd" placeholder="e.g. M54.16" autocomplete="off"></label>
    <label>Referral date<input id="r-date" type="date" value="${today()}" required></label>
    <label class="full">Request<input id="r-req" value="${esc(def)}"></label>
-   <label class="full">Frequency and duration<input id="r-freq" placeholder="e.g. 2–3× per week for 6 weeks"></label>
+   <label class="full">Frequency and duration<input id="r-freq" value="2-3x/week x 6-8 weeks"></label>
    <label class="full">Precautions<input id="r-prec" placeholder="e.g. No high-velocity manipulation of the cervical spine" autocomplete="off"></label>
    <label class="full">Notes to the provider<textarea id="r-notes" autocomplete="off"></textarea></label>
   </div>
@@ -559,7 +559,7 @@ function letterHTML(p,r){
   <div class="offs">${OFFICES.map(o=>`<div><b>${esc(o.name)}</b><br>${esc(o.addr)}<br>${esc(o.city)}</div>`).join('')}</div>
   <div class="lt"><h1>${title}</h1><div>${esc(pD(r.date).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}))}</div></div>
   ${row('To',to)}
-  ${row('Patient',`<span class="big">${esc(r.name)}</span><br>Date of birth ${esc(pD(r.dob).toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'}))}${r.phone?' · Phone '+esc(r.phone):''}`)}
+  ${row('Patient',`<span class="big">${esc(r.name)}</span>${r.dob||r.phone?'<br>':''}${r.dob?'Date of birth '+esc(pD(r.dob).toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'})):''}${r.dob&&r.phone?' · ':''}${r.phone?'Phone '+esc(r.phone):''}`)}
   ${row('Diagnosis',esc(r.dx)+(r.icd?`<br><b>ICD-10:</b> ${esc(r.icd)}`:''))}
   ${row('Request',`<b>${esc(r.req)}</b>${r.freq?'<br>'+esc(r.freq):''}`)}
   ${row('Precautions',esc(r.prec),'pre')}
@@ -573,7 +573,7 @@ window.addEventListener('afterprint',()=>{if($('#printout').innerHTML){clearLett
 async function printLetter(id){
   const p=P.get(id),v=k=>$('#r-'+k).value.trim(),err=$('#rerr');err.hidden=true;
   const r={name:v('name'),dob:v('dob'),phone:v('phone'),dx:v('dx'),icd:v('icd'),date:v('date')||today(),req:v('req'),freq:v('freq'),prec:v('prec'),notes:v('notes')};
-  if(!r.name||!r.dob||!r.dx){err.textContent='Patient name, date of birth and diagnosis are needed.';err.hidden=false;return}
+  if(!r.name||!r.dx){err.textContent='Patient name and diagnosis are needed.';err.hidden=false;return}
   $('#printout').innerHTML=letterHTML(p,r);
   const rid=await write('rm_add_referral',{d:{provider_id:id,date:r.date,n:1,dir:'out',note:'Referral letter printed'}},$('#rprint'),'Preparing…');
   if(rid){st.lastPlus=rid;toast(`Logged: referred 1 patient to ${p.name}.`,'Undo')}
