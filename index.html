@@ -36,8 +36,15 @@ body:not(.lightmap) .leaflet-tile-pane{filter:invert(1) hue-rotate(195deg) brigh
 .leaflet-container{font-family:inherit}
 .leaflet-control-attribution{font-size:11px}
 .leaflet-bar a{width:40px!important;height:40px!important;line-height:40px!important;font-size:20px!important}
-.mapstyle{background:#fff;color:#0a2540;border:0;border-radius:8px;min-height:36px;font-size:13px;font-weight:700;padding:4px 10px;box-shadow:0 1px 5px rgba(0,0,0,.35)}
-.mapstyle:hover{background:#e8f4ff}
+.mapstyle{display:flex;background:#fff;border-radius:9px;padding:3px;gap:2px;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+.mapstyle button{min-height:32px;padding:3px 10px;font-size:13px;font-weight:700;color:#0a2540;border:0;border-radius:7px;background:transparent}
+.mapstyle button:hover{background:#e8f4ff}
+.mapstyle button.on{background:#0a2540;color:#fff}
+body.townmap #map{background:#cddfee}
+.tl-town,.tl-place{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:#3d4f66;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff}
+.tl-town{font-size:14px;font-weight:800;letter-spacing:.02em;color:#2c3e55}
+.tl-place{font-size:12px;font-weight:600}
+body.townmap .legend{background:rgba(255,255,255,.95);color:#3d4f66;border-color:#c9d3de}
 .pin{border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;line-height:1;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.5);transition:transform .12s}
 .pin:hover{transform:scale(1.12)}
 .pin.chiro{--c:var(--chiro)}.pin.pt{--c:var(--pt)}.pin.pcp{--c:var(--pcp)}.pin.neuro{--c:var(--neuro)}.pin.other{--c:var(--other)}
@@ -317,10 +324,44 @@ async function geocode(addr,town,zip){
 /* ---------- map ---------- */
 const map=L.map('map',{zoomControl:false}).fitBounds([[40.57,-73.78],[41.0,-72.85]]);
 L.control.zoom({position:'topright'}).addTo(map);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
-const StyleCtl=L.Control.extend({options:{position:'topright'},onAdd(){const b=L.DomUtil.create('button','mapstyle');b.type='button';const set=()=>{b.textContent=document.body.classList.contains('lightmap')?'Dark map':'Light map'};set();L.DomEvent.disableClickPropagation(b);b.onclick=()=>{document.body.classList.toggle('lightmap');LS.set('rm_light',document.body.classList.contains('lightmap')?'1':'');set()};return b}});
-if(LS.get('rm_light'))document.body.classList.add('lightmap');
+const tileL=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
+/* map styles: dark streets, light streets, or Towns (hamlet/village boundaries, no streets) */
+map.createPane('towns').style.zIndex=250;map.createPane('tlabels').style.zIndex=450;map.getPane('tlabels').style.pointerEvents='none';
+const PAL=['#e7eef8','#edf3e4','#f7ede0','#efe7f4','#e3f1ef'];
+let STYLE=LS.get('rm_style')||(LS.get('rm_light')?'light':'dark'),TL=null,townsData=null;
+const tlab=L.layerGroup().addTo(map);
+async function loadTowns(){
+  if(TL)return TL;
+  if(!townsData){const r=await fetch('towns.json');townsData=await r.json()}
+  const cv=L.canvas({pane:'towns',padding:.5}),o={pane:'towns',renderer:cv,interactive:false};
+  TL=L.layerGroup([
+    L.geoJSON(townsData.towns,{...o,style:{fillColor:'#f3f1ea',fillOpacity:1,stroke:false},attribution:'Boundaries: U.S. Census Bureau'}),
+    L.geoJSON(townsData.places,{...o,style:f=>({fillColor:PAL[f.properties.c||0],fillOpacity:1,color:'#ffffff',weight:1.2})}),
+    L.geoJSON(townsData.towns,{...o,style:{fill:false,color:'#7b8ca1',weight:2}})]);
+  return TL;
+}
+function drawTownLabels(){
+  tlab.clearLayers();if(STYLE!=='towns'||!townsData)return;
+  const z=map.getZoom(),b=map.getBounds().pad(.1),placed=[],sz=map.getSize();
+  const fits=r=>r.x>-50&&r.y>-20&&r.x<sz.x+50&&r.y<sz.y+20&&!placed.some(q=>r.x<q.x+q.w&&r.x+r.w>q.x&&r.y<q.y+q.h&&r.y+r.h>q.y);
+  const put=(ll,name,cls,fs)=>{const pt=map.latLngToContainerPoint(ll),w=name.length*fs*.56+8,h=fs+6,r={x:pt.x-w/2,y:pt.y-h/2,w,h};if(!fits(r))return;placed.push(r);
+    L.marker(ll,{pane:'tlabels',interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="${cls}">${esc(name)}</div>`})}).addTo(tlab)};
+  if(z<=10)for(const f of townsData.towns.features){const c=L.geoJSON(f).getBounds().getCenter();if(b.contains(c))put(c,f.properties.n,'tl-town',14)}
+  const minA=z<=10?40:z===11?6:z===12?1.5:0;
+  const ps=townsData.places.features.filter(f=>f.properties.a>=minA).sort((a,b)=>b.properties.a-a.properties.a);
+  for(const f of ps){const ll=L.latLng(f.properties.l[1],f.properties.l[0]);if(b.contains(ll))put(ll,f.properties.n,'tl-place',z>=13?13:12)}
+}
+async function setStyle(s){
+  STYLE=s;LS.set('rm_style',s);
+  document.body.classList.toggle('lightmap',s!=='dark');document.body.classList.toggle('townmap',s==='towns');
+  document.querySelectorAll('.mapstyle button').forEach(b=>b.classList.toggle('on',b.dataset.style===s));
+  if(s==='towns'){map.removeLayer(tileL);try{(await loadTowns()).addTo(map)}catch(e){toast('Town boundaries didn’t load. Check the connection.')}}
+  else{if(TL)map.removeLayer(TL);if(!map.hasLayer(tileL))tileL.addTo(map)}
+  drawTownLabels();drawPatient();
+}
+const StyleCtl=L.Control.extend({options:{position:'topright'},onAdd(){const d=L.DomUtil.create('div','mapstyle');d.innerHTML=['dark','light','towns'].map(k=>`<button type="button" data-style="${k}">${k==='dark'?'Dark':k==='light'?'Light':'Towns'}</button>`).join('');L.DomEvent.disableClickPropagation(d);d.querySelectorAll('button').forEach(b=>b.onclick=()=>setStyle(b.dataset.style));return d}});
 new StyleCtl().addTo(map);
+map.on('zoomend moveend',drawTownLabels);
 const provL=L.layerGroup().addTo(map),patL=L.layerGroup().addTo(map),offL=L.layerGroup().addTo(map);
 map.on('zoomend',()=>drawPins());
 map.on('click',e=>{
@@ -356,7 +397,7 @@ function drawPins(){
 function drawPatient(){
   patL.clearLayers();if(!st.pt)return;const ll=[st.pt.lat,st.pt.lon];
   for(const mi of [5,10]){
-    L.circle(ll,{radius:mi*1609.34,color:'#fff',weight:1.5,opacity:.6,dashArray:'5 6',fill:false,interactive:false}).addTo(patL);
+    L.circle(ll,{radius:mi*1609.34,color:STYLE==='dark'?'#fff':'#0a2540',weight:1.5,opacity:STYLE==='dark'?.6:.55,dashArray:'5 6',fill:false,interactive:false}).addTo(patL);
     L.tooltip({permanent:true,direction:'top',className:'olbl'}).setLatLng([st.pt.lat+mi/69.05,st.pt.lon]).setContent(mi+' mi').addTo(patL);
   }
   L.marker(ll,{icon:L.divIcon({className:'',iconSize:[20,20],iconAnchor:[10,10],html:'<div class="ptpin"></div>'}),interactive:false,zIndexOffset:200000}).addTo(patL);
@@ -736,7 +777,7 @@ function hideToast(){$('#toast').hidden=true}
 
 /* ---------- boot ---------- */
 $('#ziplist').innerHTML=ZIPS.map(z=>`<option value="${esc(z.z)} ${esc(z.c)}">`).join('');
-drawOffices();render();
+drawOffices();render();setStyle(STYLE);
 if(!CFG.url||!CFG.key){$('#gatemsg').textContent='This map isn’t connected to its database yet. Add the Supabase URL and key to config.js.';$('#gatef').hidden=true;$('#gate').hidden=false}
 else if(!PASS)lock();
 else load().catch(dbErr);
