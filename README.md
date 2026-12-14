@@ -19,4 +19,12 @@ A map of the chiropractors and physical therapists Long Island Brain & Spine wor
 3. **GitHub:** Settings → Pages → Deploy from a branch → `main` / root.
 4. **Each computer:** open the page, enter the passcode once, and bookmark it.
 
-**Change the passcode:** edit the last line of `setup.sql` and run just that line in Supabase. Every computer will then ask for the new one.
+**Setup links:** the **Share access** button copies a link (`…/#key=…`) that unlocks the map on another computer or phone with one click.
+
+**Change the office code** (e.g. when someone leaves): run this in the Supabase SQL editor. It makes a new random code and shows the new setup link. Every computer then asks again, and old links stop working.
+
+```sql
+with code as (select encode(extensions.gen_random_bytes(12), 'hex') as c),
+saved as (insert into public.rm_settings (k, v) select 'passcode', extensions.crypt(c, extensions.gen_salt('bf')) from code on conflict (k) do update set v = excluded.v returning 1)
+select 'https://ekf2004.github.io/LIBS-Referrals/#key=' || c as setup_link from code, saved;
+```

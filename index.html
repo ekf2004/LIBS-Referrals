@@ -178,7 +178,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
     <button type="submit" class="pri">Find nearest</button>
     <button type="button" data-act="pick">Pick on map</button>
   </form>
-  <div class="hbtns"><button type="button" data-act="add" class="needwrite">Add provider</button><button type="button" data-act="lock" title="Forget the passcode on this computer">Lock</button></div>
+  <div class="hbtns"><button type="button" data-act="add" class="needwrite">Add provider</button><button type="button" data-act="share" title="Copy a link that unlocks the map on another computer or phone">Share access</button><button type="button" data-act="lock" title="Forget the passcode on this computer">Lock</button></div>
   <datalist id="ziplist"></datalist>
 </header>
 <main>
@@ -214,7 +214,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 <div id="modal" class="overlay" hidden><div class="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="gate" class="overlay" hidden><div class="sheet">
   <h2>Referral map</h2>
-  <p class="sub" id="gatemsg">Enter the office passcode. This computer will remember it.</p>
+  <p class="sub" id="gatemsg">Open the setup link you were sent, or enter the office passcode. This computer will remember it.</p>
   <form id="gatef" autocomplete="off"><label>Office passcode<input id="gp" type="password" autocomplete="current-password" required></label>
   <p class="err" id="gerr" hidden></p>
   <div class="btns"><button class="pri" type="submit" id="gbtn">Open map</button></div></form>
@@ -248,6 +248,9 @@ const inLI=(lat,lon)=>lat>40.45&&lat<41.35&&lon>-74.1&&lon<-71.7;
 const P=new Map(),R=new Map();
 const st={pt:null,sel:null,mode:null,placeFor:null,f:'all',sort:'refs',q:'',loaded:false,busy:false,lastPlus:null};
 let PASS=LS.get('rm_pass')||'';
+// One-click setup link: https://…/LIBS-Referrals/#key=OFFICECODE unlocks this computer and is then removed from the address bar.
+const HASHKEY=(location.hash.match(/[#&]key=([^&]+)/)||[])[1];
+if(HASHKEY){try{PASS=decodeURIComponent(HASHKEY)}catch(e){PASS=HASHKEY}LS.set('rm_pass',PASS);history.replaceState(null,'',location.pathname+location.search)}
 
 /* ---------- database ---------- */
 async function rpc(fn,args){
@@ -259,7 +262,7 @@ async function rpc(fn,args){
   return j;
 }
 function dbErr(e){
-  if(e&&e.code==='28P01'){lock('That passcode didn’t work. Enter the current office passcode.');return}
+  if(e&&e.code==='28P01'){lock('The office code has changed. Open the new setup link, or enter the current office passcode.');return}
   if(e&&e.code==='28000'){lock('The office passcode hasn’t been set up yet. Run the last line of setup.sql in Supabase.');return}
   toast('Couldn’t reach the database. Check the internet connection and try again.');
 }
@@ -280,7 +283,7 @@ function note(t){const n=$('#note');n.textContent=t||'';n.hidden=!t}
 /* ---------- passcode gate ---------- */
 function lock(msg){
   PASS='';LS.del('rm_pass');P.clear();R.clear();st.loaded=false;closeM();
-  $('#gatemsg').textContent=msg||'Enter the office passcode. This computer will remember it.';
+  $('#gatemsg').textContent=msg||'Open the setup link you were sent, or enter the office passcode. This computer will remember it.';
   $('#gerr').hidden=true;$('#gp').value='';$('#gate').hidden=false;setTimeout(()=>$('#gp').focus(),30);render();
 }
 $('#gatef').addEventListener('submit',async e=>{
@@ -597,6 +600,14 @@ document.addEventListener('click',async e=>{
   else if(a==='delsig'){try{await rpc('rm_set_signature',{img:''});SIG.img=null;keepForm(()=>refer($('#modal').dataset.pid));toast('Signature removed.')}catch(x){dbErr(x)}}
   else if(a==='desel')select(null);
   else if(a==='lock')lock();
+  else if(a==='share'){
+    const link=location.origin+location.pathname+'#key='+encodeURIComponent(PASS);
+    openM(`<h2>Share access</h2><p class="sub">Send this link to someone who should use the map. Opening it once unlocks that computer or phone, and it stays unlocked. Share it only with your staff: anyone with the link can use the map and print signed referrals.</p>
+    <label>Setup link<input id="sharelink" readonly value="${esc(link)}"></label>
+    <div class="btns"><button data-act="close">Done</button><button class="pri" data-act="copylink">Copy link</button></div>`,'share');
+    setTimeout(()=>{const i=$('#sharelink');i.focus();i.select()},30);
+  }
+  else if(a==='copylink'){const i=$('#sharelink');try{await navigator.clipboard.writeText(i.value);toast('Link copied. Paste it into a text or email.')}catch(x){i.select();toast('Press Ctrl+C (Cmd+C on a Mac) to copy the selected link.')}}
   else if(a==='pick')setMode(st.mode==='pick'?null:'pick');
   else if(a==='cancelmode')setMode(null);
   else if(a==='clearpt'){st.pt=null;$('#pt').value='';render()}
