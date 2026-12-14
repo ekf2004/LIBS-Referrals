@@ -10,7 +10,7 @@ create extension if not exists pgcrypto with schema extensions;
 create table if not exists public.rm_providers (
   id          uuid primary key default gen_random_uuid(),
   name        text not null check (char_length(name) between 1 and 120),
-  type        text not null default 'chiro' check (type in ('chiro','pt','pcp','neuro','other')),
+  type        text not null default 'chiro' check (type in ('chiro','pt','pcp','neuro','ortho','acu','other')),
   practice    text, addr text, zip text, town text,
   phone       text, fax text, email text,
   pref        boolean not null default false,
@@ -34,7 +34,8 @@ create table if not exists public.rm_referrals (
 );
 -- Provider types (PCP and neurology added Dec 2026; safe to re-run)
 alter table public.rm_providers drop constraint if exists rm_providers_type_check;
-alter table public.rm_providers add constraint rm_providers_type_check check (type in ('chiro','pt','pcp','neuro','other'));
+alter table public.rm_providers add constraint rm_providers_type_check check (type in ('chiro','pt','pcp','neuro','ortho','acu','other'));
+alter table public.rm_referrals add column if not exists patient text check (char_length(patient) <= 120);
 create index if not exists rm_referrals_provider_idx on public.rm_referrals(provider_id);
 
 create table if not exists public.rm_settings (k text primary key, v text not null);
@@ -114,9 +115,9 @@ language plpgsql security definer set search_path = public, extensions as $$
 declare v_id uuid;
 begin
   perform rm_guard(p);
-  insert into rm_referrals (provider_id, date, n, dir, note)
+  insert into rm_referrals (provider_id, date, n, dir, note, patient)
   values ((d->>'provider_id')::uuid, (d->>'date')::date, coalesce((d->>'n')::int, 1),
-          coalesce(d->>'dir','in'), left(d->>'note', 140))
+          coalesce(d->>'dir','in'), left(d->>'note', 140), nullif(left(trim(d->>'patient'), 120), ''))
   returning id into v_id;
   return v_id;
 end $$;

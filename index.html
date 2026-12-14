@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-:root{color-scheme:dark;--bg:#0a2540;--panel:#0c2a48;--panel2:#113659;--ink:#fff;--mute:#b4c8da;--faint:#7f9db8;--line:rgba(255,255,255,.13);--chiro:#8fd3ff;--pt:#ff5c8a;--pcp:#7ee0a8;--neuro:#c7a8ff;--other:#ffd27a}
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0c2a48;--panel2:#113659;--ink:#fff;--mute:#b4c8da;--faint:#7f9db8;--line:rgba(255,255,255,.13);--chiro:#8fd3ff;--pt:#ff5c8a;--pcp:#7ee0a8;--neuro:#c7a8ff;--ortho:#ff9a5c;--acu:#5fd6cf;--other:#ffd27a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
@@ -47,7 +47,7 @@ body.townmap #map{background:#cddfee}
 body.townmap .legend{background:rgba(255,255,255,.95);color:#3d4f66;border-color:#c9d3de}
 .pin{border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;line-height:1;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.5);transition:transform .12s}
 .pin:hover{transform:scale(1.12)}
-.pin.chiro{--c:var(--chiro)}.pin.pt{--c:var(--pt)}.pin.pcp{--c:var(--pcp)}.pin.neuro{--c:var(--neuro)}.pin.other{--c:var(--other)}
+.pin.chiro{--c:var(--chiro)}.pin.pt{--c:var(--pt)}.pin.pcp{--c:var(--pcp)}.pin.neuro{--c:var(--neuro)}.pin.ortho{--c:var(--ortho)}.pin.acu{--c:var(--acu)}.pin.other{--c:var(--other)}
 .pin.active{background:var(--c);border:2px solid #0a2540;color:#062038}
 .pin.cool{background:color-mix(in srgb,var(--c) 55%,#0a2540);border:2px solid #0a2540;color:#fff}
 .pin.quiet{background:#0a2540;border:3px solid var(--c);color:#fff}
@@ -84,13 +84,14 @@ aside{border-left:1px solid var(--line);background:var(--panel);display:flex;fle
 .stats b{display:block;font-size:24px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
 .stats span{font-size:13px;color:var(--mute)}
 .ctrl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
-.seg{grid-column:1/-1;display:flex;gap:4px;background:var(--panel2);border-radius:10px;padding:3px}
-.seg button{flex:1;border:0;min-height:36px;padding:4px 6px;font-size:14px;border-radius:8px}
+.seg{grid-column:1/-1;display:flex;gap:2px;background:var(--panel2);border-radius:10px;padding:3px}
+.seg button{flex:1 1 0;min-width:0;padding-left:2px!important;padding-right:2px!important;border:0;min-height:36px;padding:4px 6px;font-size:14px;border-radius:8px}
 .seg button.on{background:#fff;color:#0a2540;font-weight:700}
 .note{margin:10px 16px 0;padding:10px 12px;border-radius:10px;background:rgba(255,210,122,.14);color:#ffe2a6;font-size:14px}
 #list{overflow:auto;flex:1;margin:0;padding:6px 0 20px;list-style:none}
 .row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:4px 12px;padding:11px 16px;border-bottom:1px solid var(--line);cursor:pointer;align-items:start}
 .row:hover{background:rgba(255,255,255,.04)}
+.psec{padding:10px 16px 4px;font-size:13px;font-weight:700;color:var(--mute)}
 .row.on{background:rgba(143,211,255,.12);box-shadow:inset 3px 0 var(--chiro)}
 .dot{width:12px;height:12px;border-radius:50%;margin-top:5px;border:2px solid}
 .who b{font-size:16px;display:block;line-height:1.25}
@@ -202,7 +203,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
     <div id="banner" hidden></div>
     <div id="card" hidden></div>
     <div class="legend">
-      <div><span><i style="background:var(--chiro)"></i>Chiropractor</span><span><i style="background:var(--pt)"></i>Physical therapist</span><span><i style="background:var(--pcp)"></i>Primary care</span><span><i style="background:var(--neuro)"></i>Neurology</span><span><i style="background:#fff;border-radius:2px"></i>LIBS office</span></div>
+      <div><span><i style="background:var(--chiro)"></i>Chiropractor</span><span><i style="background:var(--pt)"></i>Physical therapist</span><span><i style="background:var(--pcp)"></i>Primary care</span><span><i style="background:var(--neuro)"></i>Neurology</span><span><i style="background:var(--ortho)"></i>Orthopedics</span><span><i style="background:var(--acu)"></i>Acupuncture</span><span><i style="background:#fff;border-radius:2px"></i>LIBS office</span></div>
       <div>Number = patients referred · solid: last 90 days · faded: 3–6 mo · ring: 6+ mo · dashed: none yet</div>
     </div>
   </div>
@@ -211,7 +212,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
       <div id="ptarea"></div>
       <div class="stats" id="stats"></div>
       <div class="ctrl">
-        <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="chiro">Chiro</button><button data-f="pt">PT</button><button data-f="pcp">PCP</button><button data-f="neuro">Neuro</button><button data-f="pref" title="Preferred">★</button></div>
+        <div class="seg" id="seg"><button data-f="all" class="on">All</button><button data-f="chiro">Chiro</button><button data-f="pt">PT</button><button data-f="pcp">PCP</button><button data-f="neuro">Neuro</button><button data-f="ortho">Ortho</button><button data-f="acu">Acu</button><button data-f="pref" title="Preferred">★</button></div>
         <select id="sort" aria-label="Sort list">
           <option value="near">Nearest to patient</option>
           <option value="refs" selected>Most referrals</option>
@@ -219,7 +220,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
           <option value="quiet">Quiet longest</option>
           <option value="sent">We refer most</option>
         </select>
-        <input id="q" placeholder="Filter by name" aria-label="Filter by name">
+        <input id="q" placeholder="Provider or patient" aria-label="Search provider or patient">
       </div>
     </div>
     <div id="note" class="note" hidden></div>
@@ -252,8 +253,8 @@ const ago=s=>Math.round((pD(today())-pD(s))/864e5);
 const fmtD=s=>{const d=pD(s);return d.toLocaleDateString('en-US',d.getFullYear()===new Date().getFullYear()?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'numeric'})};
 const rel=n=>n<=0?'today':n===1?'yesterday':n<14?n+' days ago':n<70?Math.round(n/7)+' wk ago':n<730?Math.round(n/30.4)+' mo ago':Math.round(n/365)+' yr ago';
 const miles=(a,b,c,d)=>{const R=3958.8,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
-const TYPE={chiro:'Chiropractor',pt:'Physical therapist',pcp:'Primary care',neuro:'Neurology',other:'Other'};
-const COL={chiro:'#8fd3ff',pt:'#ff5c8a',pcp:'#7ee0a8',neuro:'#c7a8ff',other:'#ffd27a'};
+const TYPE={chiro:'Chiropractor',pt:'Physical therapist',pcp:'Primary care',neuro:'Neurology',ortho:'Orthopedics',acu:'Acupuncture',other:'Other'};
+const COL={chiro:'#8fd3ff',pt:'#ff5c8a',pcp:'#7ee0a8',neuro:'#c7a8ff',ortho:'#ff9a5c',acu:'#5fd6cf',other:'#ffd27a'};
 const OFFICES=[{name:'West Islip',addr:'380 Montauk Highway',city:'West Islip, NY 11795',ll:[40.7062,-73.3068]},{name:'Smithtown',addr:'48 NY-25A, Suite 302',city:'Smithtown, NY 11787',ll:[40.8557,-73.2007]},{name:'Bellmore',addr:'250 Pettit Avenue, Suite 03',city:'Bellmore, NY 11710',ll:[40.6687,-73.5271]}];
 const LH={practice:'Long Island Brain & Spine',doctor:'Eric Fanaee, MD',cred:'Board Certified in Pain Medicine & Anesthesiology',npi:'1184945305',phone:'631-265-2020',fax:'631-482-8766'};
 const CFG=window.RM_CONFIG||{};
@@ -390,7 +391,7 @@ function drawPins(){
     const icon=L.divIcon({className:'',iconSize:[d,d],iconAnchor:[d/2,d/2],html:`<div class="pin ${esc(p.type)} ${stt}${sel?' sel':''}" style="width:${d}px;height:${d}px">${s.inN||''}</div>`});
     const m=L.marker([+p.lat,+p.lon],{icon,title:p.name,zIndexOffset:(sel?100000:0)+s.inN*10,riseOnHover:true}).on('click',()=>select(p.id));
     const l2=s.inN?`${s.inN} referred · last ${fmtD(s.inLast)}`:'No referrals yet';
-    m.bindTooltip(`<b>${p.pref?'★ ':''}${esc(p.name)}</b><br><span>${esc(l2)}</span>`,{direction:'right',offset:[d/2,0],permanent:sel||z>=12,className:'lbl',opacity:1});
+    m.bindTooltip(`<b>${p.pref?'★ ':''}${esc(p.name)}</b><br><span>${esc(l2)}</span>`,{direction:'right',offset:[d/2,0],permanent:sel||z>=13,className:'lbl',opacity:1});
     m.addTo(provL);
   }
 }
@@ -457,17 +458,20 @@ function render(){
   $('#stats').innerHTML=`<div><b>${P.size}</b><span>providers</span></div><div><b>${r90}</b><span>referred, last 90 days</span></div><div><b>${quiet}</b><span>quiet 6+ mo or none</span></div>`;
   const L_=$('#list');
   if(!st.loaded)L_.innerHTML='<li class="empty">Loading…</li>';
-  else if(!P.size)L_.innerHTML=`<li class="empty"><h2>Start your referral network</h2><ol><li>Add each chiropractor, PT, primary care doctor and neurologist you work with. Their street address puts the pin on the map.</li><li>Log patients they send you with <b>+ Received</b>, and print referral letters to them with <b>Refer</b>.</li><li>Type a patient’s ZIP above to see who is closest.</li></ol><button class="pri" data-act="add">Add your first provider</button></li>`;
+  else if(!P.size)L_.innerHTML=`<li class="empty"><h2>Start your referral network</h2><ol><li>Add each chiropractor, PT, primary care doctor, neurologist, orthopedist and acupuncturist you work with. Their street address puts the pin on the map.</li><li>Log patients they send you with <b>+ Received</b>, and print referral letters to them with <b>Refer</b>.</li><li>Type a patient’s ZIP above to see who is closest.</li></ol><button class="pri" data-act="add">Add your first provider</button></li>`;
   else{
     const rows=visible().map(p=>({p,s:A[p.id],d:dist(p)}));
     const k={near:(a,b)=>(a.d??1e9)-(b.d??1e9),refs:(a,b)=>b.s.inN-a.s.inN||(b.s.inLast||'').localeCompare(a.s.inLast||''),recent:(a,b)=>(b.s.inLast||'').localeCompare(a.s.inLast||''),quiet:(a,b)=>(a.s.inLast||'').localeCompare(b.s.inLast||''),sent:(a,b)=>b.s.outN-a.s.outN};
     rows.sort((a,b)=>k[st.sort](a,b)||a.p.name.localeCompare(b.p.name));
-    L_.innerHTML=rows.length?rows.map(({p,s,d})=>{
+    const qq=st.q.trim().toLowerCase();
+    const pm=qq.length>=2?[...R.values()].filter(r=>r.patient&&r.patient.toLowerCase().includes(qq)&&P.has(r.provider_id)).sort((a,b)=>String(b.date).localeCompare(String(a.date))):[];
+    const phtml=pm.length?`<li class="psec">Patients matching “${esc(st.q.trim())}”</li>`+pm.slice(0,30).map(r=>{const p=P.get(r.provider_id);return `<li class="row prow" data-pid="${esc(p.id)}"><span></span><div class="who"><b>${esc(r.patient)}</b><span class="sub">${r.dir==='out'?'We referred to':'Referred by'} <strong style="color:#fff">${esc(p.name)}</strong>${p.practice?' · '+esc(p.practice):''}</span><div class="facts"><span>${fmtD(r.date)} (${rel(ago(r.date))})</span>${p.phone?'<span>Ph '+esc(p.phone)+'</span>':''}</div></div><div class="side"><span class="tag">${r.dir==='out'?'We sent':'Sent to us'}</span></div></li>`}).join('')+(rows.length?'<li class="psec">Providers</li>':''):'';
+    L_.innerHTML=phtml+(rows.length?rows.map(({p,s,d})=>{
       const c=COL[p.type]||COL.other,stt=status(s),solid=stt==='active'||stt==='cool';
       return `<li class="row${p.id===st.sel?' on':''}" data-pid="${esc(p.id)}"><span class="dot" style="border-color:${c};background:${solid?c:'transparent'};opacity:${stt==='cool'?.6:1};border-style:${stt==='none'?'dashed':'solid'}"></span>
       <div class="who"><b>${p.pref?'★ ':''}${esc(p.name)}</b><span class="sub">${esc(TYPE[p.type]||'Other')}${p.practice?' · '+esc(p.practice):''}${p.town?' · '+esc(p.town):''}</span>
       <div class="facts"><span><strong>${s.inN}</strong> referred</span><span>${s.inLast?'last <strong>'+fmtD(s.inLast)+'</strong> ('+rel(ago(s.inLast))+')':'none yet'}</span>${s.outN?`<span>we sent <strong>${s.outN}</strong></span>`:''}</div></div>
-      <div class="side">${d!=null?`<span class="mi">${d.toFixed(1)} mi</span>`:''}<div class="rbtns"><button class="sm" data-act="plus" data-pid="${esc(p.id)}" title="They referred a patient to us today">+ Received</button><button class="sm pri" data-act="refer" data-pid="${esc(p.id)}" title="Print a referral letter to this provider">Refer</button></div></div></li>`}).join(''):'<li class="empty">No providers match this filter.</li>';
+      <div class="side">${d!=null?`<span class="mi">${d.toFixed(1)} mi</span>`:''}<div class="rbtns"><button class="sm" data-act="plus" data-pid="${esc(p.id)}" title="They referred a patient to us today">+ Received</button><button class="sm pri" data-act="refer" data-pid="${esc(p.id)}" title="Print a referral letter to this provider">Refer</button></div></div></li>`}).join(''):(pm.length?'':'<li class="empty">No providers or patients match.</li>'));
   }
   card(A);drawPins();drawPatient();
   const m=$('#modal');if(!m.hidden&&m.dataset.view==='detail'&&m.dataset.pid)details(m.dataset.pid,true);
@@ -485,7 +489,7 @@ function form(id){
   ${id?'':'<div id="gbox" class="gbox"></div>'}
   <form id="pf" autocomplete="off"><div class="grid2">
    <label class="full">Name<input id="f-name" required maxlength="120" value="${esc(p.name)}" placeholder="Dr. Jane Smith, DC"></label>
-   <div class="full types" role="radiogroup" aria-label="Type">${[['chiro','Chiropractor'],['pt','Physical therapy'],['pcp','Primary care'],['neuro','Neurology'],['other','Other']].map(([t,l])=>`<label><input type="radio" name="f-type" value="${t}" ${p.type===t?'checked':''}>${l}</label>`).join('')}</div>
+   <div class="full types" role="radiogroup" aria-label="Type">${[['chiro','Chiropractor'],['pt','Physical therapy'],['pcp','Primary care'],['neuro','Neurology'],['ortho','Orthopedics'],['acu','Acupuncture'],['other','Other']].map(([t,l])=>`<label><input type="radio" name="f-type" value="${t}" ${p.type===t?'checked':''}>${l}</label>`).join('')}</div>
    <label class="full">Practice<input id="f-practice" value="${esc(p.practice)}" placeholder="Practice name"></label>
    <label class="full">Street address<input id="f-addr" value="${esc(p.addr)}" placeholder="123 Main St, Suite 4"></label>
    <label>ZIP<input id="f-zip" required inputmode="numeric" maxlength="5" value="${esc(p.zip)}" placeholder="11706"></label>
@@ -524,7 +528,7 @@ function form(id){
 function details(id,keep){
   const p=P.get(id);if(!p){closeM();return}
   const s=agg()[id];const logs=[...R.values()].filter(r=>r.provider_id===id).sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.created_at).localeCompare(String(a.created_at)));
-  const kv=keep&&$('#l-date')?{d:$('#l-date').value,n:$('#l-n').value,dir:$('#l-dir').value,nt:$('#l-note').value}:null;
+  const kv=keep&&$('#l-date')?{d:$('#l-date').value,n:$('#l-n').value,dir:$('#l-dir').value,nt:$('#l-note').value,pt:$('#l-pt').value}:null;
   const addrq=encodeURIComponent([p.addr,p.town,'NY',p.zip].filter(Boolean).join(', '));
   const dir=st.pt?`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(st.pt.zip?st.pt.zip+' NY':st.pt.lat.toFixed(4)+','+st.pt.lon.toFixed(4))}&destination=${addrq}`:`https://www.google.com/maps/search/?api=1&query=${addrq}`;
   const pin={address:'Pin placed from street address',zip:'Pin at ZIP center: use Move pin for the exact spot',manual:'Pin placed by hand'}[p.pin_source]||'';
@@ -535,16 +539,17 @@ function details(id,keep){
    <label>Date<input id="l-date" type="date" max="${today()}" value="${esc(kv?kv.d:today())}" required></label>
    <label>Patients<input id="l-n" type="number" min="1" max="500" value="${esc(kv?kv.n:1)}" required></label>
    <label>Direction<select id="l-dir"><option value="in">They referred to us</option><option value="out">We referred to them</option></select></label>
-   <label class="nl">Note (no patient names)<input id="l-note" maxlength="140" value="${esc(kv?kv.nt:'')}" placeholder="e.g. lumbar, no-fault"></label>
+   <label class="nl">Patient name<input id="l-pt" maxlength="120" value="${esc(kv?kv.pt:'')}" placeholder="First and last name" autocomplete="off"></label>
+   <label class="nl">Note<input id="l-note" maxlength="140" value="${esc(kv?kv.nt:'')}" placeholder="e.g. lumbar, no-fault"></label>
    <button class="pri" type="submit" id="lsave">Log referral</button>
   </form>
-  <ul class="log">${logs.length?logs.map(r=>`<li><time>${fmtD(r.date)}</time><span><span class="tag">${r.dir==='out'?'We sent':'Sent to us'}</span> ${(+r.n||1)>1?'<strong>×'+(+r.n)+'</strong> ':''}<span class="nt">${esc(r.note)}</span></span><button class="sm" data-act="dellog" data-rid="${esc(r.id)}" aria-label="Delete entry">Delete</button></li>`).join(''):'<li><span></span><span class="nt">No referrals logged yet.</span><span></span></li>'}</ul>
+  <ul class="log">${logs.length?logs.map(r=>`<li><time>${fmtD(r.date)}</time><span><span class="tag">${r.dir==='out'?'We sent':'Sent to us'}</span> ${(+r.n||1)>1?'<strong>×'+(+r.n)+'</strong> ':''}${r.patient?'<strong>'+esc(r.patient)+'</strong> ':''}<span class="nt">${esc(r.note)}</span></span><button class="sm" data-act="dellog" data-rid="${esc(r.id)}" aria-label="Delete entry">Delete</button></li>`).join(''):'<li><span></span><span class="nt">No referrals logged yet.</span><span></span></li>'}</ul>
   <div class="btns"><button class="danger left" data-act="delprov" data-pid="${esc(id)}">Delete provider</button><a class="btn" href="${dir}" target="_blank" rel="noopener">${st.pt?'Directions':'Open in Google Maps'}</a><button class="pri" data-act="refer" data-pid="${esc(id)}">Refer a patient</button><button data-act="move" data-pid="${esc(id)}">Move pin</button><button data-act="edit" data-pid="${esc(id)}">Edit info</button><button data-act="close">Done</button></div>`,'detail',id);
   if(kv)$('#l-dir').value=kv.dir;
   $('#lf').addEventListener('submit',async e=>{
     e.preventDefault();const date=$('#l-date').value;if(!date)return;
-    const d={provider_id:id,date,n:Math.max(1,Math.min(500,parseInt($('#l-n').value,10)||1)),dir:$('#l-dir').value,note:$('#l-note').value.trim().slice(0,140)};
-    $('#l-n').value=1;$('#l-note').value='';
+    const d={provider_id:id,date,n:Math.max(1,Math.min(500,parseInt($('#l-n').value,10)||1)),dir:$('#l-dir').value,note:$('#l-note').value.trim().slice(0,140),patient:$('#l-pt').value.trim().slice(0,120)};
+    $('#l-n').value=1;$('#l-note').value='';$('#l-pt').value='';
     if(await write('rm_add_referral',{d},$('#lsave')))toast(`Logged ${d.n} ${d.dir==='out'?'sent to':'from'} ${p.name}.`);
   });
 }
@@ -568,8 +573,8 @@ function sigRow(){
 async function refer(id){
   const p=P.get(id);if(!p)return;
   try{await loadSig()}catch(e){}
-  const def={pt:'Physical therapy: evaluate and treat',chiro:'Chiropractic care: evaluate and treat',pcp:'Evaluate and manage; please assume ongoing primary care',neuro:'Neurology consultation: evaluate and treat'}[p.type]||'Evaluate and treat';
-  const freq=(p.type==='pt'||p.type==='chiro')?'2-3x/week x 6-8 weeks':'';
+  const def={pt:'Physical therapy: evaluate and treat',chiro:'Chiropractic care: evaluate and treat',pcp:'Evaluate and manage; please assume ongoing primary care',neuro:'Neurology consultation: evaluate and treat',ortho:'Orthopedic consultation: evaluate and treat',acu:'Acupuncture: evaluate and treat'}[p.type]||'Evaluate and treat';
+  const freq=(p.type==='pt'||p.type==='chiro')?'2-3x/week x 6-8 weeks':p.type==='acu'?'1-2x/week x 6-8 weeks':'';
   openM(`<h2>Refer a patient</h2><p class="sub">To <b>${esc(p.name)}</b>${p.practice?' · '+esc(p.practice):''}${p.fax?' · Fax '+esc(p.fax):''}</p>
   <form id="rf" autocomplete="off"><div class="grid2">
    <label class="full">Patient name<input id="r-name" required autocomplete="off"></label>
@@ -582,7 +587,7 @@ async function refer(id){
    <label class="full">Notes to the provider<textarea id="r-notes" autocomplete="off"></textarea></label>
   </div>
   <div style="margin-top:12px">${sigRow()}</div>
-  <p class="phi">Patient details are used only to print this letter. They aren’t saved or sent anywhere, and are cleared after printing. Only “we referred 1 patient” is logged.</p>
+  <p class="phi">The patient’s name is saved with this referral so you can look it up later. The diagnosis and the rest of the letter aren’t saved.</p>
   <p class="err" id="rerr" hidden></p>
   <div class="btns"><button type="button" data-act="close">Cancel</button><button class="pri" type="submit" id="rprint">Print referral</button></div></form>`,'refer',id);
   wireSig(id);
@@ -611,8 +616,8 @@ function keepForm(fn){
 function letterHTML(p,r){
   const row=(k,v,cls)=>v?`<div class="lsec"><div>${k}</div><div class="${cls||''}">${v}</div></div>`:'';
   const to=[`<b>${esc(p.name)}</b>`,p.practice&&esc(p.practice),p.addr&&esc(p.addr),[p.town,'NY',p.zip].filter(Boolean).map(esc).join(' '),[p.phone&&'Phone '+esc(p.phone),p.fax&&'Fax '+esc(p.fax)].filter(Boolean).join(' · ')].filter(Boolean).join('<br>');
-  const title={pt:'Referral for Physical Therapy',chiro:'Referral for Chiropractic Care',pcp:'Referral to Primary Care',neuro:'Referral for Neurology Consultation'}[p.type]||'Referral';
-  const ask=(p.type==='pt'||p.type==='chiro')?'Please send the initial evaluation and progress notes':'Please send your consultation note and recommendations';
+  const title={pt:'Referral for Physical Therapy',chiro:'Referral for Chiropractic Care',pcp:'Referral to Primary Care',neuro:'Referral for Neurology Consultation',ortho:'Referral for Orthopedic Consultation',acu:'Referral for Acupuncture'}[p.type]||'Referral';
+  const ask=(p.type==='pt'||p.type==='chiro'||p.type==='acu')?'Please send the initial evaluation and progress notes':'Please send your consultation note and recommendations';
   return `<div class="lh">${SPINE}<div><div class="pn">${esc(LH.practice)}</div><div class="dr"><b>${esc(LH.doctor)}</b></div><div class="cr">${esc(LH.cred)}</div></div><div class="ct">Phone ${LH.phone}<br>Fax ${LH.fax}<br>NPI ${LH.npi}</div></div>
   <div class="offs">${OFFICES.map(o=>`<div><b>${esc(o.name)}</b><br>${esc(o.addr)}<br>${esc(o.city)}</div>`).join('')}</div>
   <div class="lt"><h1>${title}</h1><div>${esc(pD(r.date).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}))}</div></div>
@@ -633,7 +638,7 @@ async function printLetter(id){
   const r={name:v('name'),dx:v('dx'),icd:v('icd'),date:v('date')||today(),req:v('req'),freq:v('freq'),prec:v('prec'),notes:v('notes')};
   if(!r.name||!r.dx){err.textContent='Patient name and diagnosis are needed.';err.hidden=false;return}
   $('#printout').innerHTML=letterHTML(p,r);
-  const rid=await write('rm_add_referral',{d:{provider_id:id,date:r.date,n:1,dir:'out',note:'Referral letter printed'}},$('#rprint'),'Preparing…');
+  const rid=await write('rm_add_referral',{d:{provider_id:id,date:r.date,n:1,dir:'out',note:'Referral letter printed',patient:r.name.slice(0,120)}},$('#rprint'),'Preparing…');
   if(rid){st.lastPlus=rid;toast(`Logged: referred 1 patient to ${p.name}.`,'Undo')}
   setTimeout(()=>{window.print();setTimeout(()=>{if($('#printout').innerHTML){clearLetter()}if(!$('#modal').hidden&&$('#modal').dataset.view==='refer')closeM()},1500)},150);
 }
@@ -673,7 +678,7 @@ async function gSearch(q){
     const types=[pl.primaryType,...(pl.types||[])].join(' ');
     return {title:pl.displayName?pl.displayName.text:'',full:pl.formattedAddress||'',addr:[num&&num.longText,rt&&(rt.shortText||rt.longText)].filter(Boolean).join(' '),zip:zip?zip.longText.slice(0,5):'',town:town?town.longText:'',phone:pl.nationalPhoneNumber||'',
       lat:pl.location?+pl.location.latitude.toFixed(6):null,lon:pl.location?+pl.location.longitude.toFixed(6):null,
-      type:/chiropract/.test(types)?'chiro':/physiotherap/.test(types)?'pt':null}}).filter(x=>x.lat!=null&&inLI(x.lat,x.lon));
+      type:/chiropract/.test(types)?'chiro':/physiotherap/.test(types)?'pt':/acupunct/.test(types)?'acu':null}}).filter(x=>x.lat!=null&&inLI(x.lat,x.lon));
 }
 function fillFromG(x){
   const set=(k,v)=>{const el=$('#f-'+k);if(el&&v)el.value=v};
@@ -694,13 +699,13 @@ function parseTable(txt){
   const H=rows[0].map(h=>h.trim().toLowerCase().replace(/[^a-z]/g,''));
   const col=(...names)=>H.findIndex(h=>names.includes(h));
   const ix={name:col('name','provider','providername','doctor'),type:col('type','specialty','category'),practice:col('practice','practicename','office','group'),addr:col('address','street','streetaddress','addr'),town:col('town','city'),zip:col('zip','zipcode','postalcode'),phone:col('phone','telephone','tel'),fax:col('fax'),email:col('email'),notes:col('notes','note'),pref:col('preferred','pref')};
-  const typ=v=>{v=String(v||'').toLowerCase();return /chiro|\bdc\b/.test(v)?'chiro':/physical|\bpt\b|therap|rehab/.test(v)?'pt':/neuro/.test(v)?'neuro':/pcp|primary|family|internal|internist|general/.test(v)?'pcp':v?'other':'chiro'};
+  const typ=v=>{v=String(v||'').toLowerCase();return /chiro|\bdc\b/.test(v)?'chiro':/acupunct|^acu\b|\blac\b/.test(v)?'acu':/physical|\bpt\b|therap|rehab/.test(v)?'pt':/ortho/.test(v)?'ortho':/neuro/.test(v)?'neuro':/pcp|primary|family|internal|internist|general/.test(v)?'pcp':v?'other':'chiro'};
   return rows.slice(1).map(r=>{const g=k=>ix[k]>=0?String(r[ix[k]]||'').trim():'';const zip=(g('zip').match(/\d{5}/)||[''])[0];
     return {name:g('name'),type:typ(g('type')),practice:g('practice'),addr:g('addr'),town:g('town')||(ZBY[zip]?ZBY[zip].c:''),zip,phone:g('phone'),fax:g('fax'),email:g('email'),notes:g('notes'),pref:/^(y|yes|true|1|x)$/i.test(g('pref'))}}).filter(r=>r.name);
 }
 let IMP=[];
 function importForm(){
-  openM(`<h2>Import providers</h2><p class="sub">Pick a CSV file, or paste rows copied from a spreadsheet. The first row must be headings: <b>Name</b>, <b>Type</b> (chiro, PT, PCP or neuro), Practice, Address, Town, ZIP, Phone, Fax, Email, Notes.</p>
+  openM(`<h2>Import providers</h2><p class="sub">Pick a CSV file, or paste rows copied from a spreadsheet. The first row must be headings: <b>Name</b>, <b>Type</b> (chiro, PT, PCP, neuro, ortho or acupuncture), Practice, Address, Town, ZIP, Phone, Fax, Email, Notes.</p>
   <label>CSV file<input type="file" id="impfile" accept=".csv,.tsv,.txt,text/csv"></label>
   <label style="margin-top:10px">Or paste rows<textarea id="imptext" placeholder="Name	Type	Practice	Address	Town	ZIP	Phone	Fax"></textarea></label>
   <div id="impprev" class="phi"></div><p class="err" id="imperr" hidden></p>
@@ -756,8 +761,14 @@ document.addEventListener('click',async e=>{
   else if(a==='move'){closeM();const p=P.get(pid);if(p&&p.lat!=null)map.setView([+p.lat,+p.lon],Math.max(map.getZoom(),15));setMode('place',pid)}
   else if(a==='plus'){
     e.stopPropagation();const p=P.get(pid);if(!p)return;
-    const rid=await write('rm_add_referral',{d:{provider_id:pid,date:today(),n:1,dir:'in',note:''}},b,'…');
-    if(rid){st.lastPlus=rid;toast(`Logged 1 referral from ${p.name} today.`,'Undo')}
+    openM(`<h2>Referral received</h2><p class="sub">From <b>${esc(p.name)}</b>${p.practice?' · '+esc(p.practice):''}</p>
+    <form id="rcf" autocomplete="off"><div class="grid2"><label class="full">Patient name<input id="rc-name" autocomplete="off" placeholder="First and last name"></label>
+    <label>Date<input id="rc-date" type="date" max="${today()}" value="${today()}" required></label></div>
+    <div class="btns"><button type="button" data-act="close">Cancel</button><button class="pri" type="submit" id="rcsave">Log referral</button></div></form>`,'recv',pid);
+    $('#rcf').addEventListener('submit',async ev=>{ev.preventDefault();const nm=$('#rc-name').value.trim().slice(0,120);
+      const rid=await write('rm_add_referral',{d:{provider_id:pid,date:$('#rc-date').value||today(),n:1,dir:'in',note:'',patient:nm}},$('#rcsave'));
+      if(rid){closeM();st.lastPlus=rid;toast(`Logged${nm?' '+nm:' 1 referral'} from ${p.name}.`,'Undo')}});
+    setTimeout(()=>$('#rc-name').focus(),30);
   }
   else if(a==='undo'){if(st.lastPlus){const r=st.lastPlus;st.lastPlus=null;hideToast();await write('rm_delete_referral',{id:r})}}
   else if(a==='dellog')await write('rm_delete_referral',{id:b.dataset.rid},b,'…');
