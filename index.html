@@ -131,6 +131,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .logf{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) minmax(0,1.8fr);gap:8px;align-items:end;background:var(--panel2);padding:12px;border-radius:12px;margin-top:12px}
 .logf .nl{grid-column:span 2}
 .log{list-style:none;margin:10px 0 0;padding:0;max-height:240px;overflow:auto}
+.lbtn{display:flex;gap:6px}
 .log li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
 .log time{font-variant-numeric:tabular-nums;white-space:nowrap}
 .log .nt{color:var(--mute);font-size:14px}
@@ -478,7 +479,7 @@ function render(){
     rows.sort((a,b)=>k[st.sort](a,b)||a.p.name.localeCompare(b.p.name));
     const qq=st.q.trim().toLowerCase();
     const pm=qq.length>=2?[...R.values()].filter(r=>r.patient&&r.patient.toLowerCase().includes(qq)&&P.has(r.provider_id)).sort((a,b)=>String(b.date).localeCompare(String(a.date))):[];
-    const phtml=pm.length?`<li class="psec">Patients matching “${esc(st.q.trim())}”</li>`+pm.slice(0,30).map(r=>{const p=P.get(r.provider_id);return `<li class="row prow" data-pid="${esc(p.id)}"><span></span><div class="who"><b>${esc(r.patient)}</b><span class="sub">${r.dir==='out'?'We referred to':'Referred by'} <strong style="color:#fff">${esc(p.name)}</strong>${p.practice?' · '+esc(p.practice):''}</span><div class="facts"><span>${fmtD(r.date)} (${rel(ago(r.date))})</span>${p.phone?'<span>Ph '+esc(p.phone)+'</span>':''}</div></div><div class="side"><span class="tag">${r.dir==='out'?'We sent':'Sent to us'}</span></div></li>`}).join('')+(rows.length?'<li class="psec">Providers</li>':''):'';
+    const phtml=pm.length?`<li class="psec">Patients matching “${esc(st.q.trim())}”</li>`+pm.slice(0,30).map(r=>{const p=P.get(r.provider_id);return `<li class="row prow" data-pid="${esc(p.id)}"><span></span><div class="who"><b>${esc(r.patient)}</b><span class="sub">${r.dir==='out'?'We referred to':'Referred by'} <strong style="color:#fff">${esc(p.name)}</strong>${p.practice?' · '+esc(p.practice):''}</span><div class="facts"><span>${fmtD(r.date)} (${rel(ago(r.date))})</span>${p.phone?'<span>Ph '+esc(p.phone)+'</span>':''}</div></div><div class="side"><span class="tag">${r.dir==='out'?'We sent':'Sent to us'}</span>${r.dir==='out'?`<button class="sm" data-act="reprint" data-rid="${esc(r.id)}">Reprint</button>`:''}</div></li>`}).join('')+(rows.length?'<li class="psec">Providers</li>':''):'';
     L_.innerHTML=phtml+(rows.length?rows.map(({p,s,d})=>{
       const c=COL[p.type]||COL.other,stt=status(s),solid=stt==='active'||stt==='cool';
       return `<li class="row${p.id===st.sel?' on':''}" data-pid="${esc(p.id)}"><span class="dot" style="border-color:${c};background:${solid?c:'transparent'};opacity:${stt==='cool'?.6:1};border-style:${stt==='none'?'dashed':'solid'}"></span>
@@ -556,7 +557,7 @@ function details(id,keep){
    <label class="nl">Note<input id="l-note" maxlength="140" value="${esc(kv?kv.nt:'')}" placeholder="e.g. lumbar, no-fault"></label>
    <button class="pri" type="submit" id="lsave">Log referral</button>
   </form>
-  <ul class="log">${logs.length?logs.map(r=>`<li><time>${fmtD(r.date)}</time><span><span class="tag">${r.dir==='out'?'We sent':'Sent to us'}</span> ${(+r.n||1)>1?'<strong>×'+(+r.n)+'</strong> ':''}${r.patient?'<strong>'+esc(r.patient)+'</strong> ':''}<span class="nt">${esc(r.note)}</span></span><button class="sm" data-act="dellog" data-rid="${esc(r.id)}" aria-label="Delete entry">Delete</button></li>`).join(''):'<li><span></span><span class="nt">No referrals logged yet.</span><span></span></li>'}</ul>
+  <ul class="log">${logs.length?logs.map(r=>`<li><time>${fmtD(r.date)}</time><span><span class="tag">${r.dir==='out'?'We sent':'Sent to us'}</span> ${(+r.n||1)>1?'<strong>×'+(+r.n)+'</strong> ':''}${r.patient?'<strong>'+esc(r.patient)+'</strong> ':''}<span class="nt">${esc(r.note)}</span></span><span class="lbtn">${r.dir==='out'?`<button class="sm" data-act="reprint" data-rid="${esc(r.id)}">Reprint</button>`:''}<button class="sm" data-act="dellog" data-rid="${esc(r.id)}" aria-label="Delete entry">Delete</button></span></li>`).join(''):'<li><span></span><span class="nt">No referrals logged yet.</span><span></span></li>'}</ul>
   <div class="btns"><button class="danger left" data-act="delprov" data-pid="${esc(id)}">Delete provider</button><a class="btn" href="${dir}" target="_blank" rel="noopener">${st.pt?'Directions':'Open in Google Maps'}</a><button class="pri" data-act="refer" data-pid="${esc(id)}">Refer a patient</button><button data-act="move" data-pid="${esc(id)}">Move pin</button><button data-act="edit" data-pid="${esc(id)}">Edit info</button><button data-act="close">Done</button></div>`,'detail',id);
   if(kv)$('#l-dir').value=kv.dir;
   $('#lf').addEventListener('submit',async e=>{
@@ -604,12 +605,12 @@ function sigRow(){
   if(SIG.missing)return '<div class="sig">The signature feature needs one setup step in Supabase. Until then, letters print with a blank signature line.</div>';
   return `<div class="sig">${SIG.img?`<img src="${esc(SIG.img)}" alt="Signature on file"><span>Signature on file</span>`:'<span>No signature on file. Letters print with a blank line to sign.</span>'}<button type="button" class="sm" tabindex="-1" data-act="sigedit">${SIG.img?'Change signature':'Create signature'}</button>${SIG.img?'<button type="button" class="sm" tabindex="-1" data-act="delsig">Remove</button>':''}</div>`;
 }
-async function refer(id){
-  const p=P.get(id);if(!p)return;
+async function refer(id,pre){
+  const p=P.get(id);if(!p)return;pre=pre||null;
   try{await loadSig()}catch(e){}
   const def={pt:'Physical therapy: evaluate and treat',chiro:'Chiropractic care: evaluate and treat',pcp:'Evaluate and manage; please assume ongoing primary care',neuro:'Neurology consultation: evaluate and treat',ortho:'Orthopedic consultation: evaluate and treat',acu:'Acupuncture: evaluate and treat'}[p.type]||'Evaluate and treat';
   const freq=(p.type==='pt'||p.type==='chiro')?'2-3x/week x 6-8 weeks':p.type==='acu'?'1-2x/week x 6-8 weeks':'';
-  openM(`<h2>Refer a patient</h2><p class="sub">To <b>${esc(p.name)}</b>${p.practice?' · '+esc(p.practice):''}${p.fax?' · Fax '+esc(p.fax):''}</p>
+  openM(`<h2>${pre&&pre.reprint?'Reprint referral':'Refer a patient'}</h2>${pre&&pre.reprint?'<p class="note" style="margin:0 0 10px">Reprinting. This won’t be counted as a new referral.</p>':''}<p class="sub">To <b>${esc(p.name)}</b>${p.practice?' · '+esc(p.practice):''}${p.fax?' · Fax '+esc(p.fax):''}</p>
   <form id="rf" autocomplete="off"><div class="grid2">
    <label class="full">Patient name<input id="r-name" required autocomplete="off"></label>
    <label class="full">Diagnosis<input id="r-dx" required placeholder="e.g. Lumbar radiculopathy, left L5" autocomplete="off"></label>
@@ -621,12 +622,13 @@ async function refer(id){
    <label class="full">Notes to the provider<textarea id="r-notes" autocomplete="off"></textarea></label>
   </div>
   <div style="margin-top:12px">${sigRow()}</div>
-  <p class="phi">The patient’s name is saved with this referral so you can look it up later. The diagnosis and the rest of the letter aren’t saved.</p>
+  <p class="phi">The patient’s name and this letter’s details are saved with the referral, so you can look it up or reprint it later.</p>
   <p class="err" id="rerr" hidden></p>
-  <div class="btns"><button type="button" tabindex="-1" data-act="close">Cancel</button><button class="pri" type="submit" id="rprint">Print referral</button></div></form>`,'refer',id);
+  <div class="btns"><button type="button" tabindex="-1" data-act="close">Cancel</button><button class="pri" type="submit" id="rprint">${pre&&pre.reprint?'Reprint':'Print referral'}</button></div></form>`,'refer',id);
   wireSig(id);
-  $('#rf').addEventListener('submit',e=>{e.preventDefault();printLetter(id)});
-  setTimeout(()=>$('#r-name').focus(),30);
+  if(pre){const m={name:'r-name',dx:'r-dx',icd:'r-icd',date:'r-date',req:'r-req',freq:'r-freq',prec:'r-prec',notes:'r-notes'};for(const [k,el] of Object.entries(m))if(pre[k]!=null&&pre[k]!==''&&$('#'+el))$('#'+el).value=pre[k]}
+  $('#rf').addEventListener('submit',e=>{e.preventDefault();printLetter(id,pre&&pre.reprint)});
+  setTimeout(()=>{const f=pre&&pre.name?(pre.dx?'#rprint':'#r-dx'):'#r-name';$(f)&&$(f).focus()},30);
 }
 function wireSig(id){}
 const SIGINK='#14203d';
@@ -729,15 +731,24 @@ function letterHTML(p,r){
 }
 function clearLetter(){const o=$('#printout');o.innerHTML=''}
 window.addEventListener('afterprint',()=>{if($('#printout').innerHTML){clearLetter();if(!$('#modal').hidden&&$('#modal').dataset.view==='refer')closeM()}});
-async function printLetter(id){
+async function printLetter(id,reprint){
   const p=P.get(id),v=k=>$('#r-'+k).value.trim(),err=$('#rerr');err.hidden=true;
   const r={name:v('name'),dx:v('dx'),icd:v('icd'),date:v('date')||today(),req:v('req'),freq:v('freq'),prec:v('prec'),notes:v('notes')};
   if(!r.name||!r.dx){err.textContent='Patient name and diagnosis are needed.';err.hidden=false;return}
   $('#printout').innerHTML=letterHTML(p,r);
   const hs=$('#printout .hs');if(hs){try{await hs.decode()}catch(e){hs.remove()}}
-  const rid=await write('rm_add_referral',{d:{provider_id:id,date:r.date,n:1,dir:'out',note:'Referral letter printed',patient:r.name.slice(0,120)}},$('#rprint'),'Preparing…');
-  if(rid){st.lastPlus=rid;toast(`Logged: referred 1 patient to ${p.name}.`,'Undo')}
+  if(reprint){toast(`Reprinting the referral for ${r.name}. Not counted as a new referral.`)}
+  else{const letter={dx:r.dx,icd:r.icd,req:r.req,freq:r.freq,prec:r.prec,notes:r.notes};
+    const rid=await write('rm_add_referral',{d:{provider_id:id,date:r.date,n:1,dir:'out',note:'Referral letter printed',patient:r.name.slice(0,120),letter}},$('#rprint'),'Preparing…');
+    if(rid){st.lastPlus=rid;toast(`Logged: referred 1 patient to ${p.name}.`,'Undo')}}
   setTimeout(()=>{window.print();setTimeout(()=>{if($('#printout').innerHTML){clearLetter()}if(!$('#modal').hidden&&$('#modal').dataset.view==='refer')closeM()},1500)},150);
+}
+
+function reprint(rid){
+  const r=R.get(rid);if(!r||!P.has(r.provider_id))return;
+  let L=r.letter;if(typeof L==='string'){try{L=JSON.parse(L)}catch(e){L=null}}
+  refer(r.provider_id,{reprint:true,name:r.patient||'',date:String(r.date).slice(0,10),...(L||{})});
+  if(!L)setTimeout(()=>toast('This referral was printed before letters were saved. Re-enter the diagnosis, then click Reprint.'),60);
 }
 
 /* ---------- Google lookup for Add provider (Places API, key kept behind the passcode) ---------- */
@@ -839,6 +850,7 @@ document.addEventListener('click',async e=>{
   else if(a==='edit')form(pid);
   else if(a==='open')details(pid);
   else if(a==='refer'){e.stopPropagation();refer(pid)}
+  else if(a==='reprint'){e.stopPropagation();reprint(b.dataset.rid)}
   else if(a==='sigedit')sigEditor();
   else if(a==='sigback')sigBack();
   else if(a==='sigsave')sigSave(b);

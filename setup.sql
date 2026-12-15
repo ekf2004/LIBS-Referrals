@@ -36,6 +36,7 @@ create table if not exists public.rm_referrals (
 alter table public.rm_providers drop constraint if exists rm_providers_type_check;
 alter table public.rm_providers add constraint rm_providers_type_check check (type in ('chiro','pt','pcp','neuro','ortho','acu','other'));
 alter table public.rm_referrals add column if not exists patient text check (char_length(patient) <= 120);
+alter table public.rm_referrals add column if not exists letter jsonb;
 create index if not exists rm_referrals_provider_idx on public.rm_referrals(provider_id);
 
 create table if not exists public.rm_settings (k text primary key, v text not null);
@@ -115,9 +116,10 @@ language plpgsql security definer set search_path = public, extensions as $$
 declare v_id uuid;
 begin
   perform rm_guard(p);
-  insert into rm_referrals (provider_id, date, n, dir, note, patient)
+  insert into rm_referrals (provider_id, date, n, dir, note, patient, letter)
   values ((d->>'provider_id')::uuid, (d->>'date')::date, coalesce((d->>'n')::int, 1),
-          coalesce(d->>'dir','in'), left(d->>'note', 140), nullif(left(trim(d->>'patient'), 120), ''))
+          coalesce(d->>'dir','in'), left(d->>'note', 140), nullif(left(trim(d->>'patient'), 120), ''),
+          case when jsonb_typeof(d->'letter') = 'object' and length((d->'letter')::text) <= 6000 then d->'letter' end)
   returning id into v_id;
   return v_id;
 end $$;
