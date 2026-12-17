@@ -820,28 +820,65 @@ function gSearchUI(onPick){
     if(!GK.key){box.innerHTML=`<p class="gnote"><b style="color:#fff">Search Google</b> needs a Google Maps API key (one-time setup).</p><div class="gq"><input id="gkey" placeholder="Paste API key (starts with AIza…)" autocomplete="off"><button type="button" class="sm pri" id="gkeysave">Save key</button></div>`;
       $('#gkeysave').onclick=async()=>{const k=$('#gkey').value.trim();if(!/^AIza[\w-]{20,60}$/.test(k)){toast('That doesn’t look like a Google API key. It starts with AIza.');return}
         try{await rpc('rm_set_gkey',{k});GK.key=k;draw();toast('Google search is on.')}catch(e){dbErr(e)}};return}
-    box.innerHTML=`<label>Search Google<div class="gq"><input id="gq" placeholder="e.g. Priolo chiropractor Holbrook" autocomplete="off"><button type="button" class="sm pri" id="ggo">Search</button></div></label><ul class="gres" id="gres"></ul><p class="gnote">Fills in name, address, phone and the exact pin. Google doesn’t list fax numbers, so add those yourself.</p>`;
-    const go=async()=>{const q=$('#gq').value.trim();if(!q)return;const out=$('#gres');out.innerHTML='<li class="gnote">Searching…</li>';
-      try{const r=await gSearch(q);GK.last=r;
-        out.innerHTML=r.length?r.map((x,i)=>`<li><button type="button" data-gi="${i}"><b>${esc(x.title)}</b><span>${esc(x.full)}${x.phone?' · '+esc(x.phone):''}</span></button></li>`).join(''):'<li class="gnote">No matches on Long Island. Try the practice name and town.</li>';
-        out.querySelectorAll('[data-gi]').forEach(b=>b.onclick=()=>{const x=GK.last[+b.dataset.gi];fillFromG(x);onPick(x);out.innerHTML=`<li class="gnote">Filled in from Google: <b style="color:#fff">${esc(x.title)}</b>. Check the name and add the fax, then save.</li>`});
-      }catch(e){out.innerHTML=`<li class="gnote" style="color:#ffb3c4">${esc(e.message||'Google search failed.')}</li>`}};
+    box.innerHTML=`<label>Search Google<div class="gq"><input id="gq" placeholder="Start typing a name, e.g. Capelino ortho" autocomplete="off"><button type="button" class="sm pri" id="ggo">Search</button></div></label><ul class="gres" id="gres"></ul><p class="gnote">Suggestions appear as you type, and close spellings are fine. Pick one to fill in the name, address, phone and exact pin. Google doesn’t list fax numbers, so add those yourself.</p>`;
+    const out=$('#gres');let seq=0,tmr=0;GK.sess=(crypto.randomUUID&&crypto.randomUUID())||String(Date.now());
+    const picked=x=>{fillFromG(x);onPick(x);out.innerHTML=`<li class="gnote">Filled in from Google: <b style="color:#fff">${esc(x.title)}</b>. Check the name and add the fax, then save.</li>`;GK.sess=(crypto.randomUUID&&crypto.randomUUID())||String(Date.now())};
+    const showRows=(r,note)=>{GK.last=r;out.innerHTML=(note?`<li class="gnote">${note}</li>`:'')+(r.length?r.map((x,i)=>`<li><button type="button" data-gi="${i}"><b>${esc(x.title)}</b><span>${esc(x.full)}${x.phone?' · '+esc(x.phone):''}</span></button></li>`).join(''):'<li class="gnote">No matches on Long Island. Try just the last name, or the practice name and town.</li>');
+      out.querySelectorAll('[data-gi]').forEach(b=>b.onclick=()=>picked(GK.last[+b.dataset.gi]))};
+    const suggest=async()=>{const q=$('#gq').value.trim();const my=++seq;if(q.length<3){out.innerHTML='';return}
+      try{const sg=await gAuto(q);if(my!==seq)return;
+        if(!sg.length){out.innerHTML='<li class="gnote">No suggestions yet. Keep typing, or press Enter to search more widely.</li>';return}
+        out.innerHTML=sg.map(x=>`<li><button type="button" data-gp="${esc(x.id)}"><b>${esc(x.main)}</b><span>${esc(x.secondary)}</span></button></li>`).join('');
+        out.querySelectorAll('[data-gp]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const x=await gDetails(b.dataset.gp);if(x)picked(x);else toast('That place is outside Long Island.')}catch(e){toast(e.message||'Google lookup failed.')}finally{b.disabled=false}});
+      }catch(e){if(my===seq)out.innerHTML=`<li class="gnote" style="color:#ffb3c4">${esc(e.message||'Google search failed.')}</li>`}};
+    const go=async()=>{const q=$('#gq').value.trim();if(!q)return;++seq;clearTimeout(tmr);out.innerHTML='<li class="gnote">Searching…</li>';
+      try{const {rows,used}=await gSearchSmart(q);showRows(rows,used&&used!==q?`No exact match for “${esc(q)}”. Showing results for <b style="color:#fff">${esc(used)}</b>:`:'')}
+      catch(e){out.innerHTML=`<li class="gnote" style="color:#ffb3c4">${esc(e.message||'Google search failed.')}</li>`}};
+    $('#gq').addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(suggest,280)});
     $('#ggo').onclick=go;$('#gq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
     setTimeout(()=>$('#gq')&&$('#gq').focus(),30);
   };
   box.innerHTML='<p class="gnote">Loading Google search…</p>';
   loadGKey().then(draw,()=>{box.innerHTML='<p class="gnote">Google search isn’t available right now. Type the details below.</p>'});
 }
+const LIBOX={rectangle:{low:{latitude:40.54,longitude:-74.05},high:{latitude:41.2,longitude:-71.8}}};
+const GFIELDS='displayName,formattedAddress,addressComponents,location,nationalPhoneNumber,primaryType,types';
+function gErr(res,j){const m=(j&&j.error&&j.error.message)||'';return new Error(/referer|API_KEY|not authorized|denied|billing|enable/i.test(m)?'Google refused the search: check the API key’s settings (Places API (New) enabled, billing on, and this website allowed). '+m:'Google search failed. '+m)}
+function placeRow(pl){
+  const c=t=>(pl.addressComponents||[]).find(a=>(a.types||[]).includes(t));const num=c('street_number'),rt=c('route'),zip=c('postal_code'),town=c('locality')||c('sublocality')||c('neighborhood')||c('administrative_area_level_3');
+  const types=[pl.primaryType,...(pl.types||[])].join(' ');
+  return {title:pl.displayName?pl.displayName.text:'',full:pl.formattedAddress||'',addr:[num&&num.longText,rt&&(rt.shortText||rt.longText)].filter(Boolean).join(' '),zip:zip?zip.longText.slice(0,5):'',town:town?town.longText:'',phone:pl.nationalPhoneNumber||'',
+    lat:pl.location?+pl.location.latitude.toFixed(6):null,lon:pl.location?+pl.location.longitude.toFixed(6):null,
+    type:/chiropract/.test(types)?'chiro':/physiotherap/.test(types)?'pt':/acupunct/.test(types)?'acu':null};
+}
 async function gSearch(q){
-  const res=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':GK.key,'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.addressComponents,places.location,places.nationalPhoneNumber,places.primaryType,places.types'},
-    body:JSON.stringify({textQuery:q,maxResultCount:8,locationBias:{rectangle:{low:{latitude:40.54,longitude:-74.05},high:{latitude:41.2,longitude:-71.8}}}})});
-  const j=await res.json().catch(()=>({}));
-  if(!res.ok){const m=(j.error&&j.error.message)||'';throw new Error(/referer|API_KEY|not authorized|denied|billing|enable/i.test(m)?'Google refused the search: check the API key’s settings (Places API (New) enabled, billing on, and this website allowed). '+m:'Google search failed. '+m)}
-  return (j.places||[]).map(pl=>{const c=t=>(pl.addressComponents||[]).find(a=>(a.types||[]).includes(t));const num=c('street_number'),rt=c('route'),zip=c('postal_code'),town=c('locality')||c('sublocality')||c('neighborhood')||c('administrative_area_level_3');
-    const types=[pl.primaryType,...(pl.types||[])].join(' ');
-    return {title:pl.displayName?pl.displayName.text:'',full:pl.formattedAddress||'',addr:[num&&num.longText,rt&&(rt.shortText||rt.longText)].filter(Boolean).join(' '),zip:zip?zip.longText.slice(0,5):'',town:town?town.longText:'',phone:pl.nationalPhoneNumber||'',
-      lat:pl.location?+pl.location.latitude.toFixed(6):null,lon:pl.location?+pl.location.longitude.toFixed(6):null,
-      type:/chiropract/.test(types)?'chiro':/physiotherap/.test(types)?'pt':/acupunct/.test(types)?'acu':null}}).filter(x=>x.lat!=null&&inLI(x.lat,x.lon));
+  const res=await fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':GK.key,'X-Goog-FieldMask':GFIELDS.split(',').map(f=>'places.'+f).join(',')},
+    body:JSON.stringify({textQuery:q,maxResultCount:8,locationBias:LIBOX})});
+  const j=await res.json().catch(()=>({}));if(!res.ok)throw gErr(res,j);
+  return (j.places||[]).map(placeRow).filter(x=>x.lat!=null&&inLI(x.lat,x.lon));
+}
+async function gAuto(q){
+  const res=await fetch('https://places.googleapis.com/v1/places:autocomplete',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':GK.key},
+    body:JSON.stringify({input:q,sessionToken:GK.sess,includedRegionCodes:['us'],locationBias:LIBOX})});
+  const j=await res.json().catch(()=>({}));if(!res.ok)throw gErr(res,j);
+  return (j.suggestions||[]).map(s=>s.placePrediction).filter(Boolean).map(pp=>({id:pp.placeId,main:pp.structuredFormat?pp.structuredFormat.mainText.text:(pp.text?pp.text.text:''),secondary:pp.structuredFormat&&pp.structuredFormat.secondaryText?pp.structuredFormat.secondaryText.text:''}))
+    .filter(x=>x.id&&(!x.secondary||/\bNY\b|New York/.test(x.secondary)));
+}
+async function gDetails(id){
+  const res=await fetch('https://places.googleapis.com/v1/places/'+encodeURIComponent(id)+'?sessionToken='+encodeURIComponent(GK.sess||''),{headers:{'X-Goog-Api-Key':GK.key,'X-Goog-FieldMask':GFIELDS}});
+  const j=await res.json().catch(()=>({}));if(!res.ok)throw gErr(res,j);
+  const x=placeRow(j);return x.lat!=null&&inLI(x.lat,x.lon)?x:null;
+}
+// When a search finds nothing, try looser versions: last name + specialty, without the first name, and so on.
+async function gSearchSmart(q){
+  let rows=await gSearch(q);if(rows.length)return {rows,used:q};
+  const t=(document.querySelector('[name=f-type]:checked')||{}).value;
+  const kw={chiro:'chiropractor',pt:'physical therapy',pcp:'primary care doctor',neuro:'neurologist',ortho:'orthopedic surgeon',acu:'acupuncture'}[t]||'doctor';
+  const words=q.replace(/\b(dr|dr\.|md|do|dc|dpt|pt|lac|np|pa)\b\.?/gi,' ').split(/[\s,]+/).filter(w=>w.length>1);
+  const last=[...words].sort((a,b)=>b.length-a.length)[0]||q;
+  const tries=[...new Set([words.slice(1).join(' '),`${last} ${kw}`,`${words.join(' ')} ${kw}`,`Dr ${last} ${kw} Long Island`,`${last.slice(0,Math.max(4,last.length-2))} ${kw}`].map(x=>x.trim()).filter(x=>x&&x.toLowerCase()!==q.toLowerCase()))];
+  for(const v of tries){rows=await gSearch(v);if(rows.length)return {rows,used:v}}
+  return {rows:[],used:q};
 }
 function fillFromG(x){
   const set=(k,v)=>{const el=$('#f-'+k);if(el&&v)el.value=v};
