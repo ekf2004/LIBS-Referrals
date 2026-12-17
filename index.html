@@ -104,6 +104,25 @@ aside{border-left:1px solid var(--line);background:var(--panel);display:flex;fle
 .empty h2{color:#fff;font-weight:300;font-size:26px;letter-spacing:-.02em;margin:0 0 10px;line-height:1.1}
 .empty ol{padding-left:20px;margin:0 0 16px;display:grid;gap:6px}
 .overlay{position:fixed;inset:0;background:rgba(3,14,26,.72);display:grid;place-items:center;padding:16px;z-index:2000;overflow:auto}
+.sheet.wide{width:min(1100px,100%)}
+.pfil{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 12px}
+.pfil .seg{grid-column:auto;flex:0 0 auto}
+.pfil .seg button{flex:0 0 auto;padding:4px 12px!important;min-width:0}
+.pfil select{width:auto;flex:0 0 auto}
+.pfil input{flex:1 1 200px;width:auto}
+.ptab{width:100%;border-collapse:collapse;font-size:15px}
+.ptab th{text-align:left;font-size:13px;font-weight:700;color:var(--mute);padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;background:var(--panel)}
+.ptab td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.ptab tr.pr{cursor:pointer}
+.ptab tr.pr:hover td{background:rgba(255,255,255,.04)}
+.ptab td.d{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ptab td.d span{display:block;font-size:13px;color:var(--mute)}
+.ptab td.n{font-weight:700}
+.ptab td .sub{display:block;font-size:13px;color:var(--mute)}
+.ptab .dot{display:inline-block;margin:0 6px 0 0;vertical-align:-1px;width:10px;height:10px}
+.pwrap{max-height:calc(100svh - 260px);overflow:auto}
+.psum{font-size:14px;color:var(--mute);margin:0 0 8px}
+@media(max-width:700px){.ptab thead{display:none}.ptab tr{display:grid;grid-template-columns:1fr auto;padding:8px 0;border-bottom:1px solid var(--line)}.ptab td{border:0;padding:2px 4px}.ptab td.ph{display:none}}
 .sheet{background:var(--panel);border:1px solid rgba(255,255,255,.2);border-radius:14px;width:min(560px,100%);padding:20px;max-height:calc(100svh - 32px);overflow:auto}
 .sheet h2{margin:0 0 4px;font-size:24px;letter-spacing:-.01em;line-height:1.15}
 .sheet .sub{color:var(--mute);margin:0 0 14px}
@@ -206,7 +225,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
     <button type="submit" class="pri">Find nearest</button>
     <button type="button" data-act="pick">Pick on map</button>
   </form>
-  <div class="hbtns"><button type="button" data-act="add" class="needwrite">Add provider</button><button type="button" data-act="import" title="Add many providers from a spreadsheet or CSV file">Import</button><button type="button" data-act="share" title="Copy a link that unlocks the map on another computer or phone">Share access</button><button type="button" data-act="lock" title="Forget the passcode on this computer">Lock</button></div>
+  <div class="hbtns"><button type="button" class="pri" data-act="patients">Patients</button><button type="button" data-act="add" class="needwrite">Add provider</button><button type="button" data-act="import" title="Add many providers from a spreadsheet or CSV file">Import</button><button type="button" data-act="share" title="Copy a link that unlocks the map on another computer or phone">Share access</button><button type="button" data-act="lock" title="Forget the passcode on this computer">Lock</button></div>
   <datalist id="ziplist"></datalist>
 </header>
 <main>
@@ -489,10 +508,11 @@ function render(){
   }
   card(A);drawPins();drawPatient();
   const m=$('#modal');if(!m.hidden&&m.dataset.view==='detail'&&m.dataset.pid)details(m.dataset.pid,true);
+  if(!m.hidden&&m.dataset.view==='patients')drawPatients();
 }
 
 /* ---------- modal ---------- */
-function openM(html,view,pid){const m=$('#modal');m.querySelector('.sheet').innerHTML=html;m.dataset.view=view;m.dataset.pid=pid||'';m.hidden=false}
+function openM(html,view,pid){const m=$('#modal');m.querySelector('.sheet').className='sheet';m.querySelector('.sheet').innerHTML=html;m.dataset.view=view;m.dataset.pid=pid||'';m.hidden=false}
 function closeM(){const m=$('#modal');m.hidden=true;m.dataset.pid='';m.dataset.view=''}
 $('#modal').addEventListener('pointerdown',e=>{if(e.target.id==='modal')closeM()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#modal').hidden)closeM();else if(st.mode)setMode(null)}});
@@ -751,6 +771,41 @@ function reprint(rid){
   if(!L)setTimeout(()=>toast('This referral was printed before letters were saved. Re-enter the diagnosis, then click Reprint.'),60);
 }
 
+/* ---------- Patients list: every referral, newest first ---------- */
+const PL={dir:'out',days:'all',q:''};
+function patientsView(){
+  openM(`<h2>Patients</h2><p class="sub">Every patient referred, newest first. Click a row to see the provider on the map.</p>
+  <div class="pfil"><div class="seg" id="pdir"><button type="button" data-pd="out">Referred out</button><button type="button" data-pd="in">Referred to us</button><button type="button" data-pd="all">All</button></div>
+  <select id="pdays" aria-label="Time period"><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option><option value="all">All time</option></select>
+  <input id="pq" placeholder="Patient or provider name" autocomplete="off" aria-label="Search patients"></div>
+  <p class="psum" id="psum"></p><div class="pwrap"><table class="ptab"><thead><tr><th>Date</th><th>Patient</th><th id="pwho">Referred to</th><th class="ph">Phone · Fax</th><th></th></tr></thead><tbody id="pbody"></tbody></table></div>
+  <div class="btns"><button type="button" data-act="close">Done</button></div>`,'patients');
+  $('.sheet').classList.add('wide');
+  $('#pdays').value=PL.days;$('#pq').value=PL.q;
+  $('#pdir').querySelectorAll('button').forEach(b=>b.onclick=()=>{PL.dir=b.dataset.pd;drawPatients()});
+  $('#pdays').onchange=e=>{PL.days=e.target.value;drawPatients()};
+  $('#pq').oninput=e=>{PL.q=e.target.value;drawPatients()};
+  drawPatients();setTimeout(()=>$('#pq').focus(),30);
+}
+function drawPatients(){
+  if(!$('#pbody'))return;
+  $('#pdir').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.pd===PL.dir));
+  $('#pwho').textContent=PL.dir==='out'?'Referred to':PL.dir==='in'?'Referred by':'Provider';
+  const q=PL.q.trim().toLowerCase(),max=PL.days==='all'?1e9:+PL.days;
+  const rows=[...R.values()].filter(r=>P.has(r.provider_id)&&(PL.dir==='all'||(PL.dir==='out'?r.dir==='out':r.dir!=='out'))&&ago(r.date)<=max).map(r=>({r,p:P.get(r.provider_id)}))
+    .filter(({r,p})=>!q||(r.patient||'').toLowerCase().includes(q)||(p.name+' '+(p.practice||'')).toLowerCase().includes(q))
+    .sort((a,b)=>String(b.r.date).localeCompare(String(a.r.date))||String(b.r.created_at).localeCompare(String(a.r.created_at)));
+  const n=rows.reduce((t,{r})=>t+Math.max(1,+r.n||1),0),named=rows.filter(({r})=>r.patient).length;
+  $('#psum').textContent=rows.length?`${n} patient${n===1?'':'s'}${named<rows.length?` · ${rows.length-named} logged without a name`:''}`:'';
+  $('#pbody').innerHTML=rows.length?rows.map(({r,p})=>{const c=COL[p.type]||COL.other;
+    return `<tr class="pr" data-goto="${esc(p.id)}"><td class="d">${fmtD(r.date)}<span>${rel(ago(r.date))}</span></td>
+    <td class="n">${r.patient?esc(r.patient):'<span style="color:var(--mute);font-weight:400">No name logged</span>'}${(+r.n||1)>1?` <span class="tag">×${+r.n}</span>`:''}${PL.dir==='all'?`<span class="sub">${r.dir==='out'?'We referred out':'Referred to us'}</span>`:''}</td>
+    <td><span class="dot" style="background:${c};border-color:${c}"></span>${esc(p.name)}<span class="sub">${esc(TYPE[p.type]||'Other')}${p.practice?' · '+esc(p.practice):''}</span></td>
+    <td class="ph">${p.phone?esc(p.phone):''}${p.fax?`<span class="sub">Fax ${esc(p.fax)}</span>`:''}</td>
+    <td>${r.dir==='out'?`<button class="sm" data-act="reprint" data-rid="${esc(r.id)}">Reprint</button>`:''}</td></tr>`}).join('')
+    :`<tr><td colspan="5" style="color:var(--mute);padding:18px 10px">No ${PL.dir==='out'?'referrals out':PL.dir==='in'?'referrals received':'referrals'} ${PL.days==='all'?'yet':'in this period'}${q?' matching that search':''}.</td></tr>`;
+}
+
 /* ---------- Google lookup for Add provider (Places API, key kept behind the passcode) ---------- */
 let GK={loaded:false,key:null,missing:false};
 async function loadGKey(){
@@ -842,7 +897,8 @@ async function importGo(btn){
 let delArm=null;
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act],[data-f]');
-  if(!b){const row=e.target.closest('.row');if(row)select(row.dataset.pid);return}
+  if(!b){const go=e.target.closest('[data-goto]');if(go){closeM();select(go.dataset.goto);const p=P.get(go.dataset.goto);if(p&&p.lat!=null)map.setView([+p.lat,+p.lon],Math.max(map.getZoom(),12));return}
+    const row=e.target.closest('.row');if(row)select(row.dataset.pid);return}
   if(b.dataset.f){st.f=b.dataset.f;document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));render();return}
   const a=b.dataset.act,pid=b.dataset.pid;
   if(a==='add')form(null);
@@ -851,6 +907,7 @@ document.addEventListener('click',async e=>{
   else if(a==='open')details(pid);
   else if(a==='refer'){e.stopPropagation();refer(pid)}
   else if(a==='reprint'){e.stopPropagation();reprint(b.dataset.rid)}
+  else if(a==='patients')patientsView();
   else if(a==='sigedit')sigEditor();
   else if(a==='sigback')sigBack();
   else if(a==='sigsave')sigSave(b);
